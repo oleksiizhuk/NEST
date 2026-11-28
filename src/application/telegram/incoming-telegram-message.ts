@@ -38,7 +38,13 @@ export interface IncomingTelegramMessage {
     check?: { runId: string; kind: AuditKind; index: number };
     // For proposal: personal mode's unblock proposal and the press
     // (a take, s later, r not useful, x already rated)
-    proposal?: { id: string; action: 'a' | 's' | 'r' | 'x' };
+    // `siblings`: every proposal under the same message, in button order
+    // (one message carries a morning's proposals)
+    proposal?: {
+      id: string;
+      action: 'a' | 's' | 'r' | 'x';
+      siblings?: string[];
+    };
     // For person: /report's pick, the person's name from the button label
     person?: string;
   };

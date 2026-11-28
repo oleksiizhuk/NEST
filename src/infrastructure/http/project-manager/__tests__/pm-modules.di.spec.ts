@@ -40,6 +40,8 @@ const MODELS = [
   'PmAdminTopicDay',
   'PmAudit',
   'PmProposal',
+  'PmFeedState',
+  'PmQaVerdict',
 ];
 
 describe('project-manager module wiring', () => {
@@ -101,9 +103,15 @@ describe('project-manager module wiring', () => {
       'audit',
       'proposals',
       'teamReview',
+      'personFeed',
     ]) {
       expect(optional(handler, field)).toBeDefined();
     }
+    // The brief folds the feed's news in; without it the morning is back
+    // to several messages
+    expect(
+      optional(moduleRef.get(PostDailyDigestUseCase), 'personFeed'),
+    ).toBeDefined();
     await moduleRef.close();
   });
 });

@@ -1,0 +1,184 @@
+{
+  "page1": {
+    "grouped_by": null,
+    "sub_grouped_by": null,
+    "total_count": 6,
+    "next_cursor": "100:1:0",
+    "prev_cursor": "100:-1:1",
+    "next_page_results": true,
+    "prev_page_results": false,
+    "count": 3,
+    "total_pages": 1,
+    "total_results": 3,
+    "extra_stats": null,
+    "results": [
+      {
+        "id": "w-3",
+        "type_id": null,
+        "created_at": "2026-11-25T13:11:50.973005Z",
+        "updated_at": "2026-11-25T13:11:50.973005Z",
+        "name": "[Bug] Checkout / the total is rounded down | wrong on receipts",
+        "description_html": "<p>Details.</p>",
+        "priority": "urgent",
+        "start_date": null,
+        "target_date": null,
+        "sequence_id": 3,
+        "completed_at": null,
+        "external_source": null,
+        "external_id": null,
+        "created_by": "u-grace",
+        "parent": null,
+        "state": "s-ready",
+        "estimate_point": null,
+        "assignees": [],
+        "labels": [
+          "l-plainbug",
+          "l-bug",
+          "l-be",
+          "l-mvp2"
+        ]
+      },
+      {
+        "id": "w-1",
+        "type_id": null,
+        "created_at": "2026-11-23T12:49:30.926470Z",
+        "updated_at": "2026-11-24T09:10:14.487244Z",
+        "name": "[ABC-802] Umbrella story for the mobile bugs",
+        "description_html": "<p>Umbrella story.</p><hr/><p><strong>Imported from Jira</strong>: <a href=\"https://example.atlassian.net/browse/ABC-802\">ABC-802</a> · Story · Jira status In Progress<br/>Reporter: Mona Reporter · created 2026-10-26 14:06 · updated 2026-11-21 19:34<br/>Jira assignee: Ada Lovelace (not a Plane project member yet)</p>",
+        "priority": "medium",
+        "start_date": null,
+        "target_date": null,
+        "sequence_id": 1,
+        "completed_at": null,
+        "external_source": "jira",
+        "external_id": "ABC-802",
+        "created_by": "u-importer",
+        "parent": null,
+        "state": "s-progress",
+        "estimate_point": null,
+        "assignees": [
+          "u-ada"
+        ],
+        "labels": [
+          "l-story",
+          "l-mobile",
+          "l-mvp2"
+        ]
+      },
+      {
+        "id": "w-2",
+        "type_id": null,
+        "created_at": "2026-11-23T12:49:30.926470Z",
+        "updated_at": "2026-11-25T08:00:00Z",
+        "name": "Android tab bar overflows the screen",
+        "description_html": "<p>Steps.</p><hr/><p><strong>Imported from Jira</strong>: <a href=\"https://example.atlassian.net/browse/ABC-1036\">ABC-1036</a> · Sub-task · Jira status READY FOR QA STAGE<br/>Reporter: Mona Reporter · created 2026-10-27 · updated 2026-11-21 19:34<br/>Jira assignee: Ada Lovelace (not a Plane project member yet)</p>",
+        "priority": "high",
+        "start_date": null,
+        "target_date": "2026-11-20",
+        "sequence_id": 2,
+        "completed_at": null,
+        "external_source": "jira",
+        "external_id": "ABC-1036",
+        "created_by": "u-importer",
+        "parent": "w-1",
+        "state": "s-qa",
+        "estimate_point": null,
+        "assignees": [
+          "u-grace",
+          "u-ada"
+        ],
+        "labels": [
+          "l-sub",
+          "l-mobile"
+        ]
+      }
+    ]
+  },
+  "page2": {
+    "grouped_by": null,
+    "sub_grouped_by": null,
+    "total_count": 6,
+    "next_cursor": "100:2:0",
+    "prev_cursor": "100:-1:1",
+    "next_page_results": false,
+    "prev_page_results": false,
+    "count": 3,
+    "total_pages": 1,
+    "total_results": 3,
+    "extra_stats": null,
+    "results": [
+      {
+        "id": "w-4",
+        "type_id": null,
+        "created_at": "2026-11-23T12:49:30.926470Z",
+        "updated_at": "2026-11-25T10:00:01Z",
+        "name": "[ABC-990] Emails show the store name twice",
+        "description_html": "<p>Fix.</p><hr/><p><strong>Imported from Jira</strong>: <a href=\"https://example.atlassian.net/browse/ABC-990\">ABC-990</a> · Bug · Jira status In Review<br/>Reporter: Mona Reporter · created 2026-11-10 09:00 · updated 2026-11-21 19:34<br/>Jira assignee: Ada Lovelace (not a Plane project member yet)</p>",
+        "priority": "medium",
+        "start_date": null,
+        "target_date": null,
+        "sequence_id": 4,
+        "completed_at": "2026-11-25T10:00:00.120000Z",
+        "external_source": "jira",
+        "external_id": "ABC-990",
+        "created_by": "u-importer",
+        "parent": null,
+        "state": "s-done",
+        "estimate_point": null,
+        "assignees": [
+          "u-ada"
+        ],
+        "labels": [
+          "l-bug",
+          "l-be"
+        ]
+      },
+      {
+        "id": "w-5",
+        "type_id": null,
+        "created_at": "2026-11-23T12:49:30.926470Z",
+        "updated_at": "2026-11-24T10:00:00Z",
+        "name": "Dropped idea",
+        "description_html": "<p>Details.</p>",
+        "priority": "medium",
+        "start_date": null,
+        "target_date": null,
+        "sequence_id": 5,
+        "completed_at": null,
+        "external_source": null,
+        "external_id": null,
+        "created_by": "u-importer",
+        "parent": null,
+        "state": "s-cancelled",
+        "estimate_point": null,
+        "assignees": [
+          "u-ada"
+        ],
+        "labels": []
+      },
+      {
+        "id": "w-6",
+        "type_id": null,
+        "created_at": "2026-11-23T12:49:30.926470Z",
+        "updated_at": "2026-11-23T12:49:30.926470Z",
+        "name": "[ABC-777] Imported without a footer",
+        "description_html": null,
+        "priority": "none",
+        "start_date": null,
+        "target_date": null,
+        "sequence_id": 6,
+        "completed_at": null,
+        "external_source": "jira",
+        "external_id": "ABC-777",
+        "created_by": "u-importer",
+        "parent": null,
+        "state": "s-backlog",
+        "estimate_point": null,
+        "assignees": [],
+        "labels": [
+          "l-mobile"
+        ]
+      }
+    ]
+  }
+}

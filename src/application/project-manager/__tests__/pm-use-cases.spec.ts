@@ -583,6 +583,118 @@ describe('PostDailyDigestUseCase', () => {
     );
   });
 
+  it('in personal mode folds the feed news and QA returns into the one brief', async () => {
+    refresh.execute.mockResolvedValueOnce(
+      new ProjectSnapshot('p', now, [
+        {
+          source: 'issues',
+          ok: true,
+          fetchedAt: now,
+          text: 'ABC-1 | QA Failed | Bug | High | Max Brenner | by Anna | Login',
+          error: null,
+        },
+      ]),
+    );
+    ai.digest.mockResolvedValueOnce(
+      'Returned by QA: ABC-1\n\n```proposals\n[{"keys":["ABC-1"],"kind":"qa","blocker":"Android not checked","step":"Retest on Android","ask":null,"draft":null},{"keys":["ABC-2"],"kind":"backend","blocker":"No endpoint","step":"Ask for it","ask":"Lena Ward","draft":null}]\n```',
+    );
+    const runtime = {
+      current: jest
+        .fn()
+        .mockResolvedValue({ ...config, focusPerson: 'Max Brenner' }),
+    };
+    const proposals = {
+      recent: jest.fn().mockResolvedValue([]),
+      add: jest.fn(async (drafts) =>
+        drafts.map((d: object, i: number) => ({
+          ...d,
+          id: `0000000${i}`,
+          status: 'sent',
+        })),
+      ),
+      rate: jest.fn(),
+    };
+    const batch = {
+      off: false,
+      read: 1,
+      more: false,
+      events: [
+        {
+          id: 'fail:m2',
+          kind: 'fail' as const,
+          key: 'ABC-1',
+          title: 'Login',
+          at: '2026-09-22T16:03:00Z',
+          by: 'Quinn Tester',
+          lines: ['❌ Still broken on Android'],
+          attempt: 1,
+        },
+      ],
+      commit: jest.fn().mockResolvedValue(undefined),
+      release: jest.fn().mockResolvedValue(undefined),
+    };
+    const personFeed = {
+      collect: jest.fn().mockResolvedValue(batch),
+      returnsBlock: jest
+        .fn()
+        .mockResolvedValue('<qa_returns person="Max Brenner">…</qa_returns>'),
+    };
+    const build = () =>
+      new PostDailyDigestUseCase(
+        refresh as any,
+        ai as any,
+        telegram,
+        { ...config, ownerId: 5 },
+        chats([]),
+        knowledge as any,
+        undefined,
+        runtime as any,
+        proposals,
+        undefined,
+        personFeed as any,
+      );
+    await expect(build().execute(now)).resolves.toEqual({ posted: true });
+    const { question } = ai.digest.mock.calls[0][0];
+    expect(question).toContain('ONE Telegram message');
+    expect(question).toContain('ABC-1 RETURNED BY QA (Quinn Tester)');
+    expect(question).toContain('<qa_returns person="Max Brenner">');
+    // The morning is two messages at most: the brief, and every proposal
+    // under one message with a row of buttons each
+    expect(telegram.sendMessage.mock.calls).toEqual([
+      [5, 'Returned by QA: ABC-1'],
+    ]);
+    expect(telegram.sendWithButtons).toHaveBeenCalledTimes(1);
+    const [, text, buttons] = telegram.sendWithButtons.mock.calls[0];
+    expect(text).toContain('1. 💡 ABC-1 · Android not checked');
+    expect(text).toContain('2. 💡 ABC-2 · No endpoint');
+    expect(buttons.map((row: { text: string }[]) => row[0].text)).toEqual([
+      '1 · ✅ Беру',
+      '2 · ✅ Беру',
+    ]);
+    // The news was told by the brief: the feed cron must not repeat it
+    expect(batch.commit).toHaveBeenCalledTimes(1);
+    expect(batch.release).not.toHaveBeenCalled();
+
+    // A brief that did not go out gives the news back to the feed
+    jest.clearAllMocks();
+    refresh.execute.mockResolvedValueOnce(new ProjectSnapshot('p', now, []));
+    ai.digest.mockResolvedValueOnce('Brief');
+    telegram.sendMessage.mockRejectedValueOnce(new Error('blocked'));
+    await expect(build().execute(now)).resolves.toEqual({ posted: false });
+    expect(batch.release).toHaveBeenCalledTimes(1);
+    expect(batch.commit).not.toHaveBeenCalled();
+
+    // A tracker that cannot be read costs the brief only these blocks
+    jest.clearAllMocks();
+    refresh.execute.mockResolvedValueOnce(new ProjectSnapshot('p', now, []));
+    ai.digest.mockResolvedValueOnce('Brief');
+    personFeed.collect.mockRejectedValueOnce(new Error('MCP did not connect'));
+    await expect(build().execute(now)).resolves.toEqual({ posted: true });
+    expect(ai.digest.mock.calls[0][0].question).not.toContain(
+      '<new_for_you note=',
+    );
+  });
+
   it('also posts to chats switched on with /pm_on, once each', async () => {
     const useCase = new PostDailyDigestUseCase(
       refresh as any,

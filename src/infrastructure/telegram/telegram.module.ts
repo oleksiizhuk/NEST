@@ -11,6 +11,7 @@ import { TELEGRAM_MESSAGE_REPOSITORY } from '@domain/telegram/telegram-message.r
 import { HandleTelegramMessageUseCase } from '@application/telegram/use-cases/handle-telegram-message.use-case';
 import { RunConsistencyAuditUseCase } from '@application/project-manager/use-cases/run-consistency-audit.use-case';
 import { TeamReviewUseCase } from '@application/project-manager/use-cases/team-review.use-case';
+import { WatchPersonFeedUseCase } from '@application/project-manager/use-cases/watch-person-feed.use-case';
 import { TelegramMessageSchema } from '@infrastructure/database/schemas/telegram-message.schema';
 import { MongoTelegramMessageRepository } from '@infrastructure/database/repositories/mongo-telegram-message.repository';
 import { TelegramBotService } from '@infrastructure/telegram/telegram-bot.service';
@@ -57,6 +58,9 @@ import { ProjectManagerModule } from '@infrastructure/project-manager/project-ma
     RunConsistencyAuditUseCase,
     // /report writes a report on one person the way the admin page does
     TeamReviewUseCase,
+    // Personal mode: "someone wrote to you / QA returned your ticket" and
+    // the /fails analysis; the crons use the same instance
+    WatchPersonFeedUseCase,
     TelegramPollingBootstrap,
     TelegramWebhookBootstrap,
   ],
@@ -65,6 +69,7 @@ import { ProjectManagerModule } from '@infrastructure/project-manager/project-ma
     TELEGRAM_CONFIG,
     TELEGRAM_MESSAGE_REPOSITORY,
     HandleTelegramMessageUseCase,
+    WatchPersonFeedUseCase,
   ],
 })
 export class TelegramInfraModule {}

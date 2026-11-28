@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { trackerOf } from '@infrastructure/project-manager/tracker';
 import {
   IIssueDetails,
   Remark,
@@ -20,8 +21,11 @@ export class JiraIssueDetails implements IIssueDetails {
   private readonly auth: string;
   private readonly projects: string[];
   private readonly boardId: string;
+  // With another tracker the same key can be a different ticket here
+  private readonly active: boolean;
 
   constructor(config: ConfigService) {
+    this.active = trackerOf(config) === 'jira';
     this.baseUrl = (
       config.get<string>('PM_ATLASSIAN_BASE_URL') ||
       config.get<string>('JIRA_BASE_URL') ||
@@ -40,7 +44,7 @@ export class JiraIssueDetails implements IIssueDetails {
   }
 
   isConfigured(): boolean {
-    return Boolean(this.baseUrl && this.projects.length);
+    return Boolean(this.active && this.baseUrl && this.projects.length);
   }
 
   private headers() {
@@ -48,7 +52,7 @@ export class JiraIssueDetails implements IIssueDetails {
   }
 
   sprintConfigured(): boolean {
-    return Boolean(this.baseUrl && this.boardId);
+    return Boolean(this.active && this.baseUrl && this.boardId);
   }
 
   async activeSprint(now = new Date()): Promise<string> {

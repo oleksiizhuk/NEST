@@ -35,6 +35,58 @@
       "schedule": "0 14 * * 1-5"
     },
     {
+      "path": "/cron/pm/feed?slot=1",
+      "schedule": "30 6 * * 1-5"
+    },
+    {
+      "path": "/cron/pm/feed?slot=2",
+      "schedule": "30 7 * * 1-5"
+    },
+    {
+      "path": "/cron/pm/feed?slot=3",
+      "schedule": "30 8 * * 1-5"
+    },
+    {
+      "path": "/cron/pm/feed?slot=4",
+      "schedule": "30 9 * * 1-5"
+    },
+    {
+      "path": "/cron/pm/feed?slot=5",
+      "schedule": "30 10 * * 1-5"
+    },
+    {
+      "path": "/cron/pm/feed?slot=6",
+      "schedule": "30 11 * * 1-5"
+    },
+    {
+      "path": "/cron/pm/feed?slot=7",
+      "schedule": "30 12 * * 1-5"
+    },
+    {
+      "path": "/cron/pm/feed?slot=8",
+      "schedule": "30 13 * * 1-5"
+    },
+    {
+      "path": "/cron/pm/feed?slot=9",
+      "schedule": "30 14 * * 1-5"
+    },
+    {
+      "path": "/cron/pm/feed?slot=10",
+      "schedule": "30 15 * * 1-5"
+    },
+    {
+      "path": "/cron/pm/feed?slot=11",
+      "schedule": "30 16 * * 1-5"
+    },
+    {
+      "path": "/cron/pm/feed?slot=12",
+      "schedule": "30 17 * * 1-5"
+    },
+    {
+      "path": "/cron/pm/feed?slot=13",
+      "schedule": "30 18 * * 1-5"
+    },
+    {
       "path": "/cron/pm/eval?slot=1",
       "schedule": "0 2 * * 1"
     },
@@ -81,6 +133,10 @@
     {
       "path": "/cron/jobs/watch",
       "schedule": "0 7 * * *"
+    },
+    {
+      "path": "/cron/tips/post",
+      "schedule": "0 10 * * 1,5"
     }
   ],
   "headers": [

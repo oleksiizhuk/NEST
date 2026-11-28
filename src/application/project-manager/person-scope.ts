@@ -142,7 +142,7 @@ export const personalView = (
         ? mine.size
           ? `(Personal view for ${name}: ${mine.size} of their tickets, ${
               related.size - mine.size
-            } linked; ${dropped} other lines left out, totals shortened — search_project / jira_get_issue read them.)`
+            } linked; ${dropped} other lines left out, totals shortened — search_project and the ticket tool (jira_get_issue / plane_get_issue) read them.)`
           : `(Personal view for ${name}: no ticket in this snapshot has them as assignee or reporter. Say so and ask the owner to check the name on the admin Settings page — it must match Jira exactly.)`
         : dropped
         ? `(Personal view for ${name}: ${dropped} lines about other people's work left out.)`

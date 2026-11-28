@@ -47,7 +47,14 @@ const THROUGHPUT_WINDOW_DAYS = 14;
 const STALE_WORKING_DAYS = 5;
 const WIP_LIMIT = 2;
 const MAX_KEYS = 8;
-const HIGH_PRIORITIES = new Set(['highest', 'high', 'critical', 'blocker']);
+// Jira's names plus Plane's top one (urgent)
+const HIGH_PRIORITIES = new Set([
+  'highest',
+  'urgent',
+  'high',
+  'critical',
+  'blocker',
+]);
 // Only an explicit Blocker priority; Highest/Critical is urgent, not blocked
 const BLOCKER_PRIORITIES = new Set(['blocker']);
 // Branches whose red pipeline is worth an alert

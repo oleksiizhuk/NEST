@@ -2,6 +2,8 @@ import {
   fingerprintOf,
   Proposal,
   proposalButtons,
+  proposalsButtons,
+  proposalsText,
   proposalText,
   quietFingerprints,
   renderProposalFeedback,
@@ -192,5 +194,44 @@ describe('unblock proposals', () => {
     expect(proposalButtons(proposal({ status: 'rejected' }))).toEqual([
       [{ text: '❌ Не то — отмечено', data: 'pp:a1b2c3d4:x' }],
     ]);
+  });
+
+  it('puts a morning of proposals into one numbered message', () => {
+    const two = [
+      proposal({}),
+      proposal({
+        id: 'e5f6a7b8',
+        keys: ['ABC-2'],
+        blocker: 'No design',
+        ask: null,
+      }),
+    ];
+    expect(proposalsText(two)).toBe(
+      '1. 💡 ABC-1 · Auth endpoint not deployed\nШаг: Ask for a dev deploy\nКого спросить: Lena Ward\n\n2. 💡 ABC-2 · No design\nШаг: Ask for a dev deploy',
+    );
+    expect(proposalsButtons(two).map((row) => row.map((b) => b.text))).toEqual([
+      ['1 · ✅ Беру', '⏳ Позже', '❌ Не то'],
+      ['2 · ✅ Беру', '⏳ Позже', '❌ Не то'],
+    ]);
+    // One proposal reads as before: no number
+    expect(proposalsText([proposal({})])).toBe(proposalText(proposal({})));
+    expect(proposalsButtons([proposal({})])).toEqual(
+      proposalButtons(proposal({})),
+    );
+  });
+
+  it('fits the one message: drafts go first when it is too long', () => {
+    const long = Array.from({ length: 3 }, (_, i) =>
+      proposal({
+        id: `0000000${i}`,
+        blocker: 'b'.repeat(300),
+        step: 's'.repeat(400),
+        draft: 'd'.repeat(600),
+      }),
+    );
+    const text = proposalsText(long);
+    expect(text.length).toBeLessThanOrEqual(3800);
+    expect(text).not.toContain('Черновик');
+    expect(text).toContain('3. 💡');
   });
 });

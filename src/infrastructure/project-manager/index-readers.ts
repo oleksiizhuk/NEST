@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { trackerOf } from '@infrastructure/project-manager/tracker';
 import {
   IIndexReader,
   IndexDoc,
@@ -44,16 +45,20 @@ export class JiraIndexReader implements IIndexReader {
   readonly source = 'jira' as const;
   private readonly a: ReturnType<typeof atlassian>;
   private readonly projects: string[];
+  private readonly active: boolean;
 
   constructor(config: ConfigService) {
     this.a = atlassian(config);
+    this.active = trackerOf(config) === 'jira';
     this.projects = list(config.get<string>('PM_JIRA_PROJECTS')).filter((p) =>
       /^[A-Z][A-Z0-9_]+$/i.test(p),
     );
   }
 
   isConfigured() {
-    return Boolean(this.a.base && this.a.hasCreds && this.projects.length);
+    return Boolean(
+      this.active && this.a.base && this.a.hasCreds && this.projects.length,
+    );
   }
 
   async page(cursor: string | null) {

@@ -66,10 +66,11 @@ export interface TeamCode {
   authors: Record<string, { open: AuthorPull[]; merged14: string[] }>;
 }
 
-const HIGH = new Set(['highest', 'high', 'critical', 'blocker']);
+const HIGH = new Set(['highest', 'urgent', 'high', 'critical', 'blocker']);
 const RANK: Record<string, number> = {
   blocker: 5,
   highest: 4,
+  urgent: 4,
   critical: 4,
   high: 3,
   medium: 2,

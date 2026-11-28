@@ -28,7 +28,8 @@ export const mapToIncoming = (msg: Message): IncomingTelegramMessage | null => {
 // Callback data written by the bot: "c:<id>" confirm, "x:<id>" cancel,
 // "o:<n>" the n-th option, "f:+:<token>" / "f:-:<token>" feedback,
 // "ck:<run>:<t|d><n>" an audit checklist item, "pp:<id>:<a|s|r|x>" a rating
-// of an unblock proposal, "rp:<n>" a person picked for /report. An option's
+// of an unblock proposal, "rp:<n>" a person picked for /report, "qf" the
+// analysis of QA returns (the /fails command). An option's
 // meaning (and a picked person's name) is its button label, read back from
 // the message itself, so nothing has to be stored for it.
 const ACTION_ID = /^[A-Z0-9]{1,16}$/i;
@@ -36,6 +37,26 @@ const FEEDBACK = /^f:([+-]):([a-z0-9]{6,16})$/i;
 const APPROVE = /^a:([+-]):([a-f0-9]{32})$/;
 const PROPOSAL = /^pp:([a-f0-9]{8}):([asrx])$/;
 const PERSON = /^rp:\d{1,3}$/;
+const FAILS = 'qf';
+
+// The proposals a message's buttons belong to, in row order
+const proposalIds = (
+  message: NonNullable<CallbackQuery['message']>,
+): string[] => {
+  const rows =
+    'reply_markup' in message
+      ? message.reply_markup?.inline_keyboard ?? []
+      : [];
+  const ids: string[] = [];
+  for (const button of rows.flat()) {
+    const id =
+      'callback_data' in button
+        ? (button.callback_data ?? '').match(PROPOSAL)?.[1]
+        : undefined;
+    if (id && !ids.includes(id)) ids.push(id);
+  }
+  return ids;
+};
 
 // The label of the pressed button; an inaccessible (too old) message
 // carries no keyboard
@@ -69,7 +90,11 @@ export const mapCallbackToIncoming = (
   const vote = data.match(FEEDBACK);
   const check = prefix === 'ck' ? parseCheckData(data) : null;
   const rated = data.match(PROPOSAL);
-  let proposal: { id: string; action: 'a' | 's' | 'r' | 'x' } | null = null;
+  let proposal: {
+    id: string;
+    action: 'a' | 's' | 'r' | 'x';
+    siblings: string[];
+  } | null = null;
   let person: string | null = null;
   if (PERSON.test(data)) {
     // Without a readable label (a picker too old to read) it is still a
@@ -79,8 +104,16 @@ export const mapCallbackToIncoming = (
     text = person ? `Отчёт: ${person}` : 'Отчёт';
   } else if (rated) {
     kind = 'proposal';
-    proposal = { id: rated[1], action: rated[2] as 'a' | 's' | 'r' | 'x' };
+    proposal = {
+      id: rated[1],
+      action: rated[2] as 'a' | 's' | 'r' | 'x',
+      siblings: proposalIds(message),
+    };
     text = '💡';
+  } else if (data === FAILS) {
+    // The same as typing the command; who may run it is checked there
+    kind = 'option';
+    text = '/fails';
   } else if (check) {
     kind = 'check';
     text = '☑️';

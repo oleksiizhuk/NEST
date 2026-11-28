@@ -7,7 +7,7 @@ export const DESIGN_HOST = 'DESIGN_HOST';
 export const DOC_SEARCH = 'DOC_SEARCH';
 
 export interface Remark {
-  source: 'jira' | 'confluence' | 'figma';
+  source: 'jira' | 'plane' | 'confluence' | 'figma';
   // Issue key, page title or frame/node reference
   where: string;
   link: string | null;
@@ -20,11 +20,16 @@ export interface Remark {
 }
 
 export interface IIssueDetails {
+  // Which tracker answers: it names the model's ticket tools
+  // (jira_get_issue or plane_get_issue). Absent = Jira.
+  readonly tracker?: 'jira' | 'plane';
   isConfigured(): boolean;
   // One issue: fields, description, recent comments and transitions
   getIssue(key: string): Promise<string>;
   // Comments on issues updated in the last `days`
   recentComments(days: number): Promise<Remark[]>;
+  // Tickets matching a few words, one per line (trackers that can search)
+  search?(query: string): Promise<string>;
   // The active sprint on the configured board, when there is one
   sprintConfigured?(): boolean;
   activeSprint?(): Promise<string>;
