@@ -14,6 +14,7 @@ import { EmailHttpModule } from '@infrastructure/http/email/email.module';
 import { TelegramHttpModule } from '@infrastructure/http/telegram/telegram.module';
 import { McpHttpModule } from '@infrastructure/http/mcp/mcp.module';
 import { JobWatchHttpModule } from '@infrastructure/http/job-watch/job-watch.module';
+import { TechWatchHttpModule } from '@infrastructure/http/tech-watch/tech-watch.module';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { JobWatchHttpModule } from '@infrastructure/http/job-watch/job-watch.mod
     PmCronHttpModule,
     PmAdminHttpModule,
     JobWatchHttpModule,
+    TechWatchHttpModule,
     ConfigModule.forRoot(),
     MongooseModule.forRootAsync({
       useFactory: () => {
