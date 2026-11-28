@@ -52,9 +52,14 @@ import {
 import {
   IProposalStore,
   PM_PROPOSALS,
+  Proposal,
   PROPOSAL_ACTIONS,
   proposalButtons as unblockButtons,
+  proposalsButtons as unblockRows,
+  QUIET_WINDOW_DAYS,
 } from '@application/project-manager/proposals.interface';
+import { WatchPersonFeedUseCase } from '@application/project-manager/use-cases/watch-person-feed.use-case';
+import { failsQuestion } from '@application/project-manager/qa-returns';
 import {
   IAdminLinks,
   PM_ADMIN_LINKS,
@@ -91,7 +96,12 @@ const BOT_COMMANDS = [
   '/memory',
   '/forget',
   '/report',
+  '/fails',
 ];
+const NO_FAILS_REPLY =
+  'За последние 30 дней возвратов от QA по вашим задачам не нашёл. Лента читается по будням раз в час; первый проход по старым задачам занимает несколько часов.';
+const FAILS_OFF_REPLY =
+  'Разбор возвратов работает в личном режиме (человек выбран в админке → Настройки) с трекером Plane.';
 const CONFIRM_WORDS = /^(да|ага|yes|ok|ок|подтверждаю|confirm)[.!]*$/i;
 
 const proposalFooter = (action: PendingAction): string =>
@@ -187,6 +197,8 @@ export class HandleTelegramMessageUseCase {
     private readonly proposals?: IProposalStore,
     // /report: a report on one person, for the owner
     @Optional() private readonly teamReview?: TeamReviewUseCase,
+    // /fails: the log of QA returns on the person's tickets
+    @Optional() private readonly personFeed?: WatchPersonFeedUseCase,
   ) {}
 
   // People whose report is being written right now: a second press would
@@ -505,9 +517,48 @@ export class HandleTelegramMessageUseCase {
     await this.telegram
       .answerCallback(callback.id, toast)
       .catch(() => undefined);
+    // One message can carry several proposals: every row is redrawn, the
+    // others with the status they already have
+    const siblings = press.siblings ?? [];
+    let buttons = unblockButtons(rated);
+    if (siblings.length > 1) {
+      const recent: Proposal[] = await this.proposals
+        .recent(
+          new Date(Date.now() - (QUIET_WINDOW_DAYS + 1) * 86_400_000),
+          200,
+        )
+        .catch(() => []);
+      const known = new Map<string, Pick<Proposal, 'id' | 'status'>>(
+        recent.map((p): [string, Proposal] => [p.id, p]),
+      );
+      known.set(rated.id, rated);
+      // A sibling that cannot be read keeps its buttons as they were sent
+      buttons = unblockRows(
+        siblings.map((id) => known.get(id) ?? { id, status: 'sent' as const }),
+      );
+    }
     await this.telegram
-      .setButtons(msg.chatId, callback.messageId, unblockButtons(rated))
+      .setButtons(msg.chatId, callback.messageId, buttons)
       .catch((error) => this.logger.warn(`proposal buttons: ${error}`));
+  }
+
+  // /fails: why QA returned the owner's fixes. The returns come from the
+  // log the feed keeps; the investigation is a normal question to the
+  // model with tools. Nothing to analyse costs no model call.
+  private async failsRequest(
+    msg: IncomingTelegramMessage,
+  ): Promise<{ reply: string } | { question: string } | null> {
+    // Someone else's /fails is an ordinary message
+    if (msg.from.id !== this.config.ownerId) return null;
+    if (!this.personFeed || !(await this.personFeed.available()))
+      return { reply: FAILS_OFF_REPLY };
+    const block = await this.personFeed.returnsBlock().catch((error) => {
+      this.logger.error(`returns: ${error}`);
+      return null;
+    });
+    return block
+      ? { question: failsQuestion(block) }
+      : { reply: NO_FAILS_REPLY };
   }
 
   // /report: the owner picks a person from everyone with work in the latest
@@ -852,7 +903,10 @@ export class HandleTelegramMessageUseCase {
       let feedbackToken: string | undefined;
       const [, arg] = text.trim().split(/\s+/);
       const authorised = this.canRunActions(msg.from.id);
-      if (command === '/refresh') {
+      const fails = command === '/fails' ? await this.failsRequest(msg) : null;
+      if (fails && 'reply' in fails) {
+        reply = fails.reply;
+      } else if (command === '/refresh') {
         if (msg.from.id !== this.config.ownerId) return;
         const snapshot = await pmRefresh.execute();
         reply =
@@ -895,7 +949,9 @@ export class HandleTelegramMessageUseCase {
         reply = `Лимит ${this.pm?.dailyQuestionLimit} вопросов в день исчерпан, завтра снова можно. Команды /memory, /confirm и кнопки работают.`;
       } else {
         const question =
-          command === '/status' || command === '/start'
+          fails && 'question' in fails
+            ? fails.question
+            : command === '/status' || command === '/start'
             ? STATUS_QUESTION
             : text;
         const history = await this.loadPmHistory(chatId);

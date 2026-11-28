@@ -203,20 +203,32 @@ export const PROPOSAL_ACTIONS: Record<string, ProposalRating | null> = {
   x: null,
 };
 
-export const proposalButtons = (p: Pick<Proposal, 'id' | 'status'>) =>
-  p.status === 'accepted'
-    ? [[{ text: '✅ Беру — отмечено', data: `pp:${p.id}:x` }]]
+// One row of buttons per proposal. `n` numbers the row when one message
+// carries several proposals, so a press is tied to its text.
+export const proposalRow = (p: Pick<Proposal, 'id' | 'status'>, n?: number) => {
+  const tag = n ? `${n} · ` : '';
+  return p.status === 'accepted'
+    ? [{ text: `${tag}✅ Беру — отмечено`, data: `pp:${p.id}:x` }]
     : p.status === 'rejected'
-    ? [[{ text: '❌ Не то — отмечено', data: `pp:${p.id}:x` }]]
+    ? [{ text: `${tag}❌ Не то — отмечено`, data: `pp:${p.id}:x` }]
     : [
-        [
-          { text: '✅ Беру', data: `pp:${p.id}:a` },
-          ...(p.status === 'snoozed'
-            ? []
-            : [{ text: '⏳ Позже', data: `pp:${p.id}:s` }]),
-          { text: '❌ Не то', data: `pp:${p.id}:r` },
-        ],
+        { text: `${tag}✅ Беру`, data: `pp:${p.id}:a` },
+        ...(p.status === 'snoozed'
+          ? []
+          : [{ text: '⏳ Позже', data: `pp:${p.id}:s` }]),
+        { text: '❌ Не то', data: `pp:${p.id}:r` },
       ];
+};
+
+export const proposalButtons = (p: Pick<Proposal, 'id' | 'status'>) => [
+  proposalRow(p),
+];
+
+// All of a morning's proposals under one message: a row each, numbered
+// like the text above them
+export const proposalsButtons = (
+  list: Array<Pick<Proposal, 'id' | 'status'>>,
+) => list.map((p, i) => proposalRow(p, list.length > 1 ? i + 1 : undefined));
 
 export const proposalText = (p: ProposalDraft): string =>
   [
@@ -227,3 +239,23 @@ export const proposalText = (p: ProposalDraft): string =>
   ]
     .filter(Boolean)
     .join('\n');
+
+// A message with buttons is never split, so the text has to fit in one
+const PROPOSALS_MAX = 3800;
+
+// The morning's proposals as ONE message (they used to be one message
+// each). Too long: the drafts go first, they are the least needed part.
+export const proposalsText = (list: ProposalDraft[]): string => {
+  const render = (items: ProposalDraft[]) =>
+    items
+      .map((p, i) =>
+        items.length > 1 ? `${i + 1}. ${proposalText(p)}` : proposalText(p),
+      )
+      .join('\n\n');
+  const full = render(list);
+  if (full.length <= PROPOSALS_MAX) return full;
+  const lean = render(list.map((p) => ({ ...p, draft: null })));
+  return lean.length <= PROPOSALS_MAX
+    ? lean
+    : `${lean.slice(0, PROPOSALS_MAX - 1)}…`;
+};

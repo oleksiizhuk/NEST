@@ -1,0 +1,42 @@
+[
+  {
+    "id": "u-ada",
+    "first_name": "Ada",
+    "last_name": "Lovelace",
+    "email": "ada@example.com",
+    "avatar": "",
+    "avatar_url": null,
+    "display_name": "ada_l",
+    "role": null
+  },
+  {
+    "id": "u-grace",
+    "first_name": "Grace",
+    "last_name": "",
+    "email": "grace@example.com",
+    "avatar": "",
+    "avatar_url": null,
+    "display_name": "Grace",
+    "role": null
+  },
+  {
+    "id": "u-importer",
+    "first_name": "Ivan",
+    "last_name": "Importer",
+    "email": "ivan@example.com",
+    "avatar": "",
+    "avatar_url": null,
+    "display_name": "ivan",
+    "role": null
+  },
+  {
+    "id": "u-bot",
+    "first_name": "Plane",
+    "last_name": "",
+    "email": "bot_user@plane.example.com",
+    "avatar": "",
+    "avatar_url": null,
+    "display_name": "Plane",
+    "role": null
+  }
+]

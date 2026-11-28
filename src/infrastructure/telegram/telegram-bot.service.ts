@@ -1,5 +1,9 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import {
+  trackerLinkBase,
+  trackerProjects,
+} from '@infrastructure/project-manager/tracker';
 import { Bot } from 'grammy';
 import type { CallbackQuery, Message, MessageEntity } from 'grammy/types';
 import {
@@ -59,15 +63,6 @@ export const splitForTelegram = (text: string): string[] => {
   return chunks;
 };
 
-const jiraOrigin = (value: string | undefined): string | null => {
-  try {
-    const url = new URL(String(value ?? '').trim());
-    return url.protocol === 'https:' ? url.origin : null;
-  } catch {
-    return null;
-  }
-};
-
 @Injectable()
 export class TelegramBotService implements ITelegramGateway, OnModuleDestroy {
   private readonly logger = new Logger(TelegramBotService.name);
@@ -80,14 +75,8 @@ export class TelegramBotService implements ITelegramGateway, OnModuleDestroy {
     this.token = configService.get<string>('TELEGRAM_TOKEN') ?? '';
     // Ticket keys of these projects become links to the ticket
     this.jira = {
-      baseUrl: jiraOrigin(
-        configService.get<string>('PM_ATLASSIAN_BASE_URL') ||
-          configService.get<string>('JIRA_BASE_URL'),
-      ),
-      projects: (configService.get<string>('PM_JIRA_PROJECTS') ?? '')
-        .split(',')
-        .map((p) => p.trim().toUpperCase())
-        .filter(Boolean),
+      baseUrl: trackerLinkBase(configService),
+      projects: trackerProjects(configService),
     };
   }
 

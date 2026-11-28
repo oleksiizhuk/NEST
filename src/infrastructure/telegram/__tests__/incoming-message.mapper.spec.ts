@@ -89,6 +89,35 @@ describe('mapCallbackToIncoming', () => {
     expect(mapCallbackToIncoming(query('pp:nothex!!:a'))).toBeNull();
   });
 
+  it('names every proposal under the pressed message, in row order', () => {
+    const press = query('pp:bbbbbbbb:a');
+    (press.message as any).reply_markup.inline_keyboard = [
+      [{ text: '1 · ❌ Не то — отмечено', callback_data: 'pp:aaaaaaaa:x' }],
+      [
+        { text: '2 · ✅ Беру', callback_data: 'pp:bbbbbbbb:a' },
+        { text: '⏳ Позже', callback_data: 'pp:bbbbbbbb:s' },
+        { text: '❌ Не то', callback_data: 'pp:bbbbbbbb:r' },
+      ],
+    ];
+    expect(mapCallbackToIncoming(press)?.callback?.proposal).toEqual({
+      id: 'bbbbbbbb',
+      action: 'a',
+      siblings: ['aaaaaaaa', 'bbbbbbbb'],
+    });
+    // A message too old to carry its keyboard still rates the pressed one
+    expect(
+      mapCallbackToIncoming(query('pp:bbbbbbbb:a', false))?.callback?.proposal,
+    ).toEqual({ id: 'bbbbbbbb', action: 'a', siblings: [] });
+  });
+
+  it('turns the returns-analysis button into the /fails command', () => {
+    expect(mapCallbackToIncoming(query('qf'))).toMatchObject({
+      text: '/fails',
+      callback: { kind: 'option', messageId: 99 },
+    });
+    expect(mapCallbackToIncoming(query('qf:1'))).toBeNull();
+  });
+
   it('reads an audit checklist item from its button data', () => {
     expect(mapCallbackToIncoming(query('ck:0a1b2c3d:t3'))).toMatchObject({
       chatId: -100,

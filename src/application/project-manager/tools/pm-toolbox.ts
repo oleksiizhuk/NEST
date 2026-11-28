@@ -378,21 +378,57 @@ export class PmToolbox {
         },
       },
       ...(this.collab.issues?.isConfigured()
-        ? [
-            {
-              name: 'jira_get_issue',
-              description:
-                'Read one ticket in full: description (acceptance criteria), status, assignee, reporter, links, subtasks, attachments by name, recent status changes and the latest comments. Use it whenever a question is about what a ticket requires or what was said on it.',
-              input_schema: {
-                type: 'object' as const,
-                properties: {
-                  key: { type: 'string', description: 'e.g. ABC-123' },
+        ? this.collab.issues.tracker === 'plane'
+          ? [
+              {
+                name: 'plane_get_issue',
+                description:
+                  'Read one Plane ticket in full: description (acceptance criteria), status, assignee, reporter, labels, the whole status history with who moved it and when, the latest comments (QA retest notes are comments) and links. Use it whenever a question is about what a ticket requires, what was said on it, how long it sat in a status, or why QA returned it.',
+                input_schema: {
+                  type: 'object' as const,
+                  properties: {
+                    key: { type: 'string', description: 'e.g. ABC-123' },
+                  },
+                  required: ['key'],
+                  additionalProperties: false,
                 },
-                required: ['key'],
-                additionalProperties: false,
               },
-            },
-          ]
+              ...(this.collab.issues.search
+                ? [
+                    {
+                      name: 'plane_search',
+                      description:
+                        'Find Plane tickets by words from the title, or by an old Jira key (imported tickets carry it in the title). Returns keys and titles; read one with plane_get_issue.',
+                      input_schema: {
+                        type: 'object' as const,
+                        properties: {
+                          query: {
+                            type: 'string',
+                            description: 'A few words or a key',
+                          },
+                        },
+                        required: ['query'],
+                        additionalProperties: false,
+                      },
+                    },
+                  ]
+                : []),
+            ]
+          : [
+              {
+                name: 'jira_get_issue',
+                description:
+                  'Read one ticket in full: description (acceptance criteria), status, assignee, reporter, links, subtasks, attachments by name, recent status changes and the latest comments. Use it whenever a question is about what a ticket requires or what was said on it.',
+                input_schema: {
+                  type: 'object' as const,
+                  properties: {
+                    key: { type: 'string', description: 'e.g. ABC-123' },
+                  },
+                  required: ['key'],
+                  additionalProperties: false,
+                },
+              },
+            ]
         : []),
       ...(this.collab.issues?.sprintConfigured?.()
         ? [
@@ -825,13 +861,33 @@ export class PmToolbox {
         return this.proposing(ctx, () =>
           this.proposePropertyAction(input, ctx),
         );
-      case 'jira_get_issue': {
-        if (!this.collab.issues?.isConfigured())
+      case 'jira_get_issue':
+      case 'plane_get_issue': {
+        const issues = this.collab.issues;
+        // Each name answers only for its own tracker: the same key can be
+        // a different ticket in the other one
+        if (
+          !issues?.isConfigured() ||
+          (issues.tracker === 'plane') !== (name === 'plane_get_issue')
+        )
           throw new Error('Ticket access is not configured.');
         const key = str(input.key, 30).toUpperCase();
         return wrapUntrusted(
-          `jira:${key}`,
-          await this.collab.issues.getIssue(key),
+          `${issues.tracker ?? 'jira'}:${key}`,
+          await issues.getIssue(key),
+        );
+      }
+      case 'plane_search': {
+        const issues = this.collab.issues;
+        if (
+          !issues?.isConfigured() ||
+          issues.tracker !== 'plane' ||
+          !issues.search
+        )
+          throw new Error('Ticket search is not configured.');
+        return wrapUntrusted(
+          'plane:search',
+          await issues.search(str(input.query, 120)),
         );
       }
       case 'confluence_search': {

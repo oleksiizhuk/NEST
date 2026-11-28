@@ -11,6 +11,8 @@ import { ProjectSnapshotSchema } from '@infrastructure/database/schemas/project-
 import { MongoProjectSnapshotRepository } from '@infrastructure/database/repositories/mongo-project-snapshot.repository';
 import { AnthropicProjectManagerService } from '@infrastructure/anthropic/anthropic-project-manager.service';
 import { JiraIssueReader } from '@infrastructure/project-manager/jira-issue.reader';
+import { PlaneIssueReader } from '@infrastructure/project-manager/plane-issue.reader';
+import { trackerOf } from '@infrastructure/project-manager/tracker';
 import { ConfluencePageReader } from '@infrastructure/project-manager/confluence-page.reader';
 import { GitHubActivityReader } from '@infrastructure/project-manager/github-activity.reader';
 import { FigmaActivityReader } from '@infrastructure/project-manager/figma-activity.reader';
@@ -98,6 +100,17 @@ import { PmAuditSchema } from '@infrastructure/database/schemas/pm-audit.schema'
 import { PM_PROPOSALS } from '@application/project-manager/proposals.interface';
 import { MongoPmProposals } from '@infrastructure/database/repositories/mongo-pm-proposals';
 import { PmProposalSchema } from '@infrastructure/database/schemas/pm-proposal.schema';
+import {
+  PERSON_FEED,
+  PERSON_FEED_STORE,
+} from '@application/project-manager/person-feed.interface';
+import { PlanePersonFeed } from '@infrastructure/project-manager/plane-person-feed';
+import { PlaneIssueDetails } from '@infrastructure/project-manager/plane-issue-details';
+import { MongoPersonFeedStore } from '@infrastructure/database/repositories/mongo-person-feed-store';
+import {
+  PmFeedStateSchema,
+  PmQaVerdictSchema,
+} from '@infrastructure/database/schemas/pm-person-feed.schema';
 
 @Module({
   imports: [
@@ -122,24 +135,32 @@ import { PmProposalSchema } from '@infrastructure/database/schemas/pm-proposal.s
       { name: 'PmAdminTopicDay', schema: PmAdminTopicDaySchema },
       { name: 'PmAudit', schema: PmAuditSchema },
       { name: 'PmProposal', schema: PmProposalSchema },
+      { name: 'PmFeedState', schema: PmFeedStateSchema },
+      { name: 'PmQaVerdict', schema: PmQaVerdictSchema },
     ]),
   ],
   providers: [
     { provide: PM_CONFIG, useFactory: pmConfig, inject: [ConfigService] },
     JiraIssueReader,
+    PlaneIssueReader,
     ConfluencePageReader,
     GitHubActivityReader,
     FigmaActivityReader,
     {
       provide: PROJECT_SOURCES,
+      // One tracker fills the 'issues' section: PM_TRACKER=plane, else Jira
       useFactory: (
-        issues: JiraIssueReader,
+        config: ConfigService,
+        jira: JiraIssueReader,
+        plane: PlaneIssueReader,
         docs: ConfluencePageReader,
         code: GitHubActivityReader,
         design: FigmaActivityReader,
-      ) => [issues, docs, code, design],
+      ) => [trackerOf(config) === 'plane' ? plane : jira, docs, code, design],
       inject: [
+        ConfigService,
         JiraIssueReader,
+        PlaneIssueReader,
         ConfluencePageReader,
         GitHubActivityReader,
         FigmaActivityReader,
@@ -159,7 +180,22 @@ import { PmProposalSchema } from '@infrastructure/database/schemas/pm-proposal.s
       inject: [ConfigService],
     },
     { provide: PENDING_ACTIONS, useClass: MongoPendingActions },
-    { provide: ISSUE_DETAILS, useClass: JiraIssueDetails },
+    JiraIssueDetails,
+    PlaneIssueDetails,
+    {
+      // The model's ticket tools follow the tracker: Jira's REST, or Plane
+      // through its MCP server
+      provide: ISSUE_DETAILS,
+      useFactory: (
+        config: ConfigService,
+        jira: JiraIssueDetails,
+        plane: PlaneIssueDetails,
+      ) => (trackerOf(config) === 'plane' ? plane : jira),
+      inject: [ConfigService, JiraIssueDetails, PlaneIssueDetails],
+    },
+    // Personal mode: who wrote on the person's tickets and what QA returned
+    { provide: PERSON_FEED, useClass: PlanePersonFeed },
+    { provide: PERSON_FEED_STORE, useClass: MongoPersonFeedStore },
     { provide: DOC_COMMENTS, useClass: ConfluenceCommentsReader },
     { provide: DESIGN_HOST, useClass: FigmaDesignHost },
     { provide: DOC_SEARCH, useClass: ConfluenceSearch },
@@ -219,6 +255,8 @@ import { PmProposalSchema } from '@infrastructure/database/schemas/pm-proposal.s
     PM_ADMIN_TOPICS,
     PM_AUDITS,
     PM_PROPOSALS,
+    PERSON_FEED,
+    PERSON_FEED_STORE,
     // The consistency audit decides which comparisons to run from the repos
     CODE_HOST,
     PM_INDEX,

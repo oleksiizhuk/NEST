@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/" xml:lang="en-US">
+  <id>tag:code.example.test,2008:https://code.example.test/acme/native/releases</id>
+  <link type="text/html" rel="alternate" href="https://code.example.test/acme/native/releases"/>
+  <link type="application/atom+xml" rel="self" href="https://code.example.test/acme/native/releases.atom"/>
+  <title>Release notes from native</title>
+  <updated>2026-11-24T13:51:42Z</updated>
+  <entry>
+    <id>tag:code.example.test,2008:Repository/29028775/v0.89.0-rc.3</id>
+    <updated>2026-11-24T13:51:42Z</updated>
+    <link rel="alternate" type="text/html" href="https://code.example.test/acme/native/releases/tag/v0.89.0-rc.3"/>
+    <title>0.89.0-rc.3</title>
+    <content type="html">&lt;h3&gt;Fixed&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Yoga&lt;/strong&gt;: Fix quadratic layout time (&lt;a href=&quot;https://code.example.test/acme/native/commit/ef01&quot;&gt;ef01&lt;/a&gt; by &lt;a href=&quot;https://code.example.test/dev&quot;&gt;@dev&lt;/a&gt;)&lt;/li&gt;
+&lt;li&gt;Text: Draw decorations when the view&#39;s frame did not change&lt;/li&gt;
+&lt;/ul&gt;</content>
+    <author>
+      <name>release-bot</name>
+    </author>
+    <media:thumbnail height="30" width="30" url="https://avatars.example.test/u/1?s=60&amp;v=4"/>
+  </entry>
+  <entry>
+    <id>tag:code.example.test,2008:Repository/29028775/v0.88.2</id>
+    <published>2026-11-18T15:08:27Z</published>
+    <updated>2026-11-20T09:00:00Z</updated>
+    <link rel='self' href='https://code.example.test/acme/native/releases/v0.88.2.atom'/>
+    <link href='https://code.example.test/acme/native/releases/tag/v0.88.2' rel='alternate'/>
+    <title>v0.88.2 &amp; friends</title>
+    <summary>A patch release</summary>
+    <content type="html">&lt;p&gt;Longer notes that the summary wins over&lt;/p&gt;</content>
+  </entry>
+  <entry>
+    <id>tag:code.example.test,2008:Repository/29028775/v0.88.1</id>
+    <updated>2026-11-01T10:00:00Z</updated>
+    <link href="https://code.example.test/acme/native/releases/tag/v0.88.1"/>
+    <title>v0.88.1</title>
+    <content type="html"></content>
+  </entry>
+</feed>

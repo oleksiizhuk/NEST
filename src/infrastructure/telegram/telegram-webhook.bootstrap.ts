@@ -16,6 +16,7 @@ const REGISTER_TIMEOUT_MS = 5000;
 export const OWNER_COMMANDS = [
   { command: 'status', description: 'Статус проекта: вердикт, фокус, риски' },
   { command: 'report', description: 'Отчёт по человеку из команды' },
+  { command: 'fails', description: 'Разбор: что вернул QA и почему' },
   { command: 'refresh', description: 'Обновить данные из Jira, GitHub и др.' },
   { command: 'memory', description: 'Что бот помнит о проекте' },
   { command: 'admin', description: 'Ссылка на админку' },

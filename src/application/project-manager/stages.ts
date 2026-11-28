@@ -54,6 +54,9 @@ export const parseStatusMap = (
 };
 
 const BY_NAME: Array<[RegExp, Stage]> = [
+  // "QA Failed", "Reopened": the work is back with the developer, not in a
+  // queue for checking
+  [/fail|re-?open|reject|не прош|возврат|доработ/i, 'dev'],
   // Review and QA first: "Waiting for QA" is a queue, not a blocker
   [/review|ревью|pull request|\bpr\b|code check/i, 'review'],
   [/\bqa\b|test|testing|verif|тест|провер/i, 'qa'],

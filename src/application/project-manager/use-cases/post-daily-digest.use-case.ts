@@ -38,8 +38,8 @@ import { personalView } from '@application/project-manager/person-scope';
 import {
   IProposalStore,
   PM_PROPOSALS,
-  proposalButtons,
-  proposalText,
+  proposalsButtons,
+  proposalsText,
   QUIET_WINDOW_DAYS,
   quietFingerprints,
   renderProposalFeedback,
@@ -53,6 +53,11 @@ import {
   usageLimitNotice,
   usageLimitOf,
 } from '@application/shared/ai-usage-limit';
+import {
+  FeedBatch,
+  WatchPersonFeedUseCase,
+} from '@application/project-manager/use-cases/watch-person-feed.use-case';
+import { renderFeedForPrompt } from '@application/project-manager/qa-returns';
 
 export const DIGEST_REQUEST =
   'Write the daily status digest for the team chat, following the digest ' +
@@ -69,8 +74,20 @@ export const personalDigestRequest = (name: string): string =>
   'design, a client answer, review, QA, a build, unclear requirements), the ' +
   'evidence (status and since when, link, PR) and who can unblock it.\n' +
   '3. Waiting on them: people, reviews and questions waiting for their ' +
-  'answer.\n' +
-  '4. One line on the release or the team, only if it changes their day.\n' +
+  'answer. When a <new_for_you> block is given, start this section with ' +
+  'who wrote to them or returned a ticket since the last message, one line ' +
+  'each, and what they should answer.\n' +
+  '4. Returned by QA — only when a <qa_returns> block is given and ' +
+  'something in it still waits for a fix: per ticket, what exactly failed ' +
+  "in QA's words, the likely cause in a few words (a case or platform not " +
+  'checked, the requirement read differently, a backend or design ' +
+  'dependency, a regression, test data) and the fix to make first. If one ' +
+  'cause repeats across the returns in the block, say so in one line with ' +
+  'the share. Put this section first when a return arrived since ' +
+  'yesterday.\n' +
+  '5. One line on the release or the team, only if it changes their day.\n' +
+  'The whole brief is ONE Telegram message: at most about 2500 characters, ' +
+  'no repeats between sections, an empty section is left out. ' +
   'No @-mentions. Then, as the very last thing, a fenced ```proposals block ' +
   'with a JSON array of up to 3 proposals that would unblock them faster, ' +
   'most valuable first: {"keys":["KEY-1"],"kind":"backend|design|client|' +
@@ -106,6 +123,9 @@ export class PostDailyDigestUseCase {
     @Optional()
     @Inject(PM_ALERT_LOG)
     private readonly alerts?: IAlertLog,
+    // Personal mode: what is new on the person's tickets and what QA
+    // returned, so the morning stays one message instead of several
+    @Optional() private readonly personFeed?: WatchPersonFeedUseCase,
   ) {}
 
   // A used-up spend limit fails every call until its date: the owner hears
@@ -242,6 +262,32 @@ export class PostDailyDigestUseCase {
     ]);
     const feedback = renderProposalFeedback(recent, now);
     const request = personalDigestRequest(focus);
+    // The feed's news goes into the brief instead of a message of its own.
+    // A tracker that cannot be read costs the brief these two blocks only.
+    let news: FeedBatch | null = null;
+    let returns: string | null = null;
+    if (this.personFeed) {
+      try {
+        news = await this.personFeed.collect(now);
+        returns = await this.personFeed.returnsBlock(now);
+      } catch (error) {
+        this.logger.error(`person feed for the brief: ${error}`);
+      }
+    }
+    const extra = [
+      feedback,
+      news?.events.length ? renderFeedForPrompt(news.events) : '',
+      returns ?? '',
+    ].filter(Boolean);
+    // Whatever happens below, the news is either told or given back
+    const settleNews = async (told: boolean) => {
+      if (!news) return;
+      await (told ? news.commit() : news.release()).catch((error) =>
+        this.logger.error(
+          `person feed ${told ? 'commit' : 'release'}: ${error}`,
+        ),
+      );
+    };
     const written = await this.digestOrLimit(
       {
         history: previous
@@ -263,14 +309,21 @@ export class PostDailyDigestUseCase {
           }),
         ),
         question: `${todayLine(now, this.config.releaseDate)}\n\n${request}${
-          feedback ? `\n\n${feedback}` : ''
+          extra.length ? `\n\n${extra.join('\n\n')}` : ''
         }`,
         deadline,
       },
       now,
-    );
-    if (written === null) return { posted: false };
+    ).catch(async (error) => {
+      await settleNews(false);
+      throw error;
+    });
+    if (written === null) {
+      await settleNews(false);
+      return { posted: false };
+    }
     if (written === PM_UNAVAILABLE_REPLY) {
+      await settleNews(false);
       await this.telegram.sendMessage(ownerId, written).catch(() => undefined);
       return { posted: false };
     }
@@ -282,8 +335,10 @@ export class PostDailyDigestUseCase {
       await this.telegram.sendMessage(ownerId, text);
     } catch (error) {
       this.logger.error(`personal digest: ${error}`);
+      await settleNews(false);
       return { posted: false };
     }
+    await settleNews(true);
     await this.snapshots
       ?.saveDigest(snapshot.id, text)
       .catch((error) => this.logger.error(`digest not saved: ${error}`));
@@ -292,11 +347,12 @@ export class PostDailyDigestUseCase {
         this.logger.error(`proposals not saved: ${error}`);
         return [];
       })) ?? [];
-    for (const p of saved) {
+    // One message for all of them (they used to be a message each): the
+    // morning is the brief plus, at most, this
+    if (saved.length)
       await this.telegram
-        .sendWithButtons(ownerId, proposalText(p), proposalButtons(p))
-        .catch((error) => this.logger.error(`proposal ${p.id}: ${error}`));
-    }
+        .sendWithButtons(ownerId, proposalsText(saved), proposalsButtons(saved))
+        .catch((error) => this.logger.error(`proposals: ${error}`));
     return { posted: true };
   }
 }

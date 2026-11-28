@@ -30,6 +30,8 @@ const MODELS = [
   'PmAdminTopicDay',
   'PmAudit',
   'PmProposal',
+  'PmFeedState',
+  'PmQaVerdict',
 ];
 
 describe('job-watch module wiring', () => {

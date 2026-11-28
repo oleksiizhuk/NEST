@@ -1,4 +1,5 @@
 import { ConfigService } from '@nestjs/config';
+import { trackerLinkBase } from '@infrastructure/project-manager/tracker';
 import {
   AuditRole,
   IPmConfig,
@@ -13,15 +14,6 @@ const ids = (value: string | undefined, ownerId: number): number[] =>
     .filter((n) => Number.isInteger(n) && n !== 0);
 
 // Only an https origin is used for links; anything else means "no links"
-const origin = (value: string | undefined): string | null => {
-  try {
-    const url = new URL(value ?? '');
-    return url.protocol === 'https:' ? url.origin : null;
-  } catch {
-    return null;
-  }
-};
-
 // "web=repo-a,mobile=repo-b,backend=repo-c"; unknown roles and malformed
 // pairs are ignored (the use case also checks the repo allowlist)
 const auditRepos = (
@@ -95,10 +87,8 @@ export const pmConfig = (config: ConfigService): IPmConfig => {
       config.get<string>('PM_ALERT_CHAT_IDS') || 'owner',
       Number(config.get<string>('TELEGRAM_OWNER_ID')),
     ),
-    jiraUrl: origin(
-      config.get<string>('PM_ATLASSIAN_BASE_URL') ||
-        config.get<string>('JIRA_BASE_URL'),
-    ),
+    // `${jiraUrl}/browse/<key>` opens a ticket in Jira and in Plane alike
+    jiraUrl: trackerLinkBase(config),
     githubOrg: config.get<string>('PM_GITHUB_ORG')?.trim() || null,
     actionUserIds: ids(
       config.get<string>('PM_ACTION_USER_IDS'),

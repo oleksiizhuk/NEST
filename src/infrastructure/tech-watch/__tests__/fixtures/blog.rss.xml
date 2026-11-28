@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/">
+    <channel>
+        <title>Example Native Blog</title>
+        <link>https://blog.example.test/</link>
+        <atom:link href="https://blog.example.test/rss.xml" rel="self" type="application/rss+xml"/>
+        <description>Example Native Blog</description>
+        <lastBuildDate>Mon, 23 Nov 2026 00:00:00 GMT</lastBuildDate>
+        <item>
+            <title><![CDATA[Example Native 0.88 - Variable Fonts, <Activity> & no breaking changes]]></title>
+            <link>https://blog.example.test/2026/11/19/native-0.88</link>
+            <guid>https://blog.example.test/2026/11/19/native-0.88</guid>
+            <pubDate>Thu, 19 Nov 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[Today we are excited to release <strong>Example Native 0.88</strong>!]]></description>
+            <content:encoded><![CDATA[<p>Today we are excited to release Example Native 0.88!</p>
+<h2 class="anchor" id="highlights">Highlights<a href="https://blog.example.test/2026/11/19/native-0.88#highlights" class="hash-link">​</a></h2>
+<script>alert('not text')</script>
+<ul><li>Variable fonts</li></ul>]]></content:encoded>
+        </item>
+        <item>
+            <title>Tools &amp; tips: faster builds &#8212; part&#x20;2</title>
+            <link>https://blog.example.test/changelog/faster-builds?utm=a&amp;ref=rss</link>
+            <guid isPermaLink="false">114fce57-a45e-4d4e-a9ed-1c87b7875f26</guid>
+            <pubDate>Tue, 10 Nov 2026 16:15:37 +0100</pubDate>
+            <description>&lt;p&gt;Builds are &lt;em&gt;40%&lt;/em&gt; faster &amp;amp; cheaper.&lt;/p&gt;&lt;img src="x.png"/&gt;</description>
+            <dc:creator>Sam Example</dc:creator>
+            <media:thumbnail url="https://cdn.example.test/a.png?w=1200&amp;h=675"/>
+        </item>
+        <item>
+            <title>Only an article title</title>
+            <link>https://blog.example.test/articles/title-only</link>
+            <guid>https://blog.example.test/articles/title-only</guid>
+            <pubDate>not a date</pubDate>
+        </item>
+        <item>
+            <title>No link at all</title>
+            <pubDate>Mon, 09 Nov 2026 13:00:00 GMT</pubDate>
+            <description>Dropped: nothing to point at</description>
+        </item>
+        <item>
+            <title>A script link</title>
+            <link>javascript:alert(1)</link>
+            <pubDate>Mon, 09 Nov 2026 13:00:00 GMT</pubDate>
+        </item>
+    </channel>
+</rss>

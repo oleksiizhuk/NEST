@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import { IsArray } from 'class-validator';
 import { WatchProjectUseCase } from '@application/project-manager/use-cases/watch-project.use-case';
+import { WatchPersonFeedUseCase } from '@application/project-manager/use-cases/watch-person-feed.use-case';
 import { RunGoldenEvalUseCase } from '@application/project-manager/use-cases/run-golden-eval.use-case';
 import {
   IGoldenStore,
@@ -64,7 +65,17 @@ export class PmCronController {
     @Inject(PM_MEMORY) private readonly memory: IPmMemory,
     private readonly indexer: BuildIndexUseCase,
     private readonly audit: RunConsistencyAuditUseCase,
+    private readonly personFeed: WatchPersonFeedUseCase,
   ) {}
+
+  // Vercel Cron, hourly on weekdays (personal mode with Plane): reads the
+  // person's changed tickets, sends one message when someone wrote to them
+  // or QA returned a ticket, and keeps the log of QA verdicts. No model
+  // call. ?dry=1 lists what would be told, sending and recording nothing.
+  @Get('feed')
+  feed(@Query('dry') dry?: string) {
+    return this.personFeed.execute(new Date(), dry === '1');
+  }
 
   // Vercel Cron, a few times on weekdays: refresh, check the alert rules,
   // send each new event once. ?dry=1 lists what would fire from the latest
