@@ -15,6 +15,7 @@ import { TelegramHttpModule } from '@infrastructure/http/telegram/telegram.modul
 import { McpHttpModule } from '@infrastructure/http/mcp/mcp.module';
 import { JobWatchHttpModule } from '@infrastructure/http/job-watch/job-watch.module';
 import { TechWatchHttpModule } from '@infrastructure/http/tech-watch/tech-watch.module';
+import { LearnPathHttpModule } from '@infrastructure/http/learn-path/learn-path.module';
 
 @Module({
   imports: [
@@ -29,6 +30,7 @@ import { TechWatchHttpModule } from '@infrastructure/http/tech-watch/tech-watch.
     PmAdminHttpModule,
     JobWatchHttpModule,
     TechWatchHttpModule,
+    LearnPathHttpModule,
     ConfigModule.forRoot(),
     MongooseModule.forRootAsync({
       useFactory: () => {
