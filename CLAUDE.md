@@ -45,6 +45,7 @@ src/
 │   ├── auth/                        # IPasswordHasher, ITokenService + use-cases: Login, Register, RefreshToken, GetProfile
 │   ├── product/use-cases/           # GetProducts, GetProductById, AddProduct
 │   ├── shopping-cart/use-cases/    # CreateCart, AddItem, GetCart, CompleteOrder
+│   ├── learn-path/use-cases/        # RegisterLearnPathUser, LoginLearnPathUser, VerifyLearnPathSession, GetLearnPathBoard, SetLearnPathProgress
 │   └── mcp/                         # ICodeAssistantService + StartTask / AskClaude / ReportOutcome / ListOpenTasks
 │
 ├── infrastructure/
@@ -161,6 +162,7 @@ STAGING_ADMIN_EMAIL=    # Dedicated least-privilege staging account for the bot,
 DEV_API_BASE_URL=       # Same four settings for the dev environment (DEV_ALLOWED_HOSTS, DEV_ADMIN_EMAIL, DEV_ADMIN_PASSWORD); STAGING_FORBIDDEN_HOSTS applies to both
 <P>_CLIENT_EMAIL=       # Per environment (P = DEV / STAGING): client account (falls back to <P>_ADMIN_*); <P>_PLATFORM_ADMIN_EMAIL/PASSWORD = platform admin. Tools take as=client|admin
 JOB_WATCH_BOARDS=       # Ashby job-board slugs to watch (jobs.ashbyhq.com/<slug>); unset = off. JOB_WATCH_LOCATIONS (unset = anywhere), JOB_WATCH_KEYWORDS (unset = mobile/React Native/web defaults), JOB_WATCH_CHAT_ID (default TELEGRAM_OWNER_ID)
+LEARN_PATH_INVITE=      # Optional invite code /learn-path/auth/register requires (constant-time compare); unset = open. LEARN_PATH_MAX_USERS caps accounts (default 20, 0 = closed)
 TECH_WATCH=             # Tech tip, Mon and Fri: "off" disables (default on with ANTHROPIC_KEY and a chat). TECH_WATCH_CHAT_ID (default TELEGRAM_OWNER_ID), TECH_WATCH_FEEDS (name=url,… https only; unset = built-in official feeds), TECH_WATCH_PROFILE (the reader's stack, private), TECH_WATCH_MODEL (default claude-opus-5-5)
 ENV=
 PORT=3000
@@ -242,6 +244,10 @@ In chats listed in `TELEGRAM_PM_CHAT_IDS`, chats switched on with `/pm_on`, and 
 | GET | `/cron/jobs/watch?dry=1` | Bearer `CRON_SECRET` | Job watch (Vercel Cron daily 07:00 UTC): reads the Ashby boards in `JOB_WATCH_BOARDS`, sends each posting whose place and title/team match to Telegram once (Mongo `jobwatchseen`, 365 days), says so when a board cannot be read; no model call. `dry=1` lists matches without sending |
 | GET | `/cron/pm/feed?dry=1` | Bearer `CRON_SECRET` | Personal feed (Vercel Cron hourly on weekdays, 06:30–18:30 UTC; personal mode + Plane): one Telegram message when someone wrote on the person's tickets, mentioned them or QA returned a ticket; keeps the QA verdict log; no model call. `dry=1` lists without sending or recording |
 | GET | `/cron/tips/post?dry=1` | Bearer `CRON_SECRET` | Tech tip (Vercel Cron Mon and Fri 10:00 UTC): reads the official Expo / React Native / React / Claude feeds, one model call (web search, at most 3 uses) writes one advice in Russian, sent to `TECH_WATCH_CHAT_ID` once. `dry=1` returns the message without sending (it does call the model) |
+| POST | `/learn-path/auth/register` | — (invite if `LEARN_PATH_INVITE`) | `{ name, password, invite? }` → `{ token, user: { id, name } }`. 409 name taken (case-insensitive), 403 invite / user cap |
+| POST | `/learn-path/auth/login` | — | `{ name, password }` → same; 401 generic, 429 for 15 min after 5 failures in a row |
+| GET | `/learn-path/board` | Bearer learn-path token | `{ users: {id,name}[], progress: {key,userId,at}[] }` — everyone's checked entries |
+| PUT | `/learn-path/progress` | Bearer learn-path token | `{ key, done }` → `{ ok: true }`; idempotent, first `at` kept, 5000 entries per user |
 | GET | `/api/docs` | — | Swagger UI |
 
 ### MCP endpoint (`/mcp`)
@@ -262,6 +268,10 @@ The caller is often a weak model that gets lost in a lot of code, so the bridge 
   "headers": { "Authorization": "Bearer <MCP_TOKEN>", "X-MCP-Client": "kiro" }
 }}}
 ```
+
+### Learn path (`/learn-path`)
+
+A tiny shared progress board for a few friends, isolated from the e-commerce users: own collections `lpusers` (name, lowercased `nameKey` unique, bcrypt hash, `failedLogins`, `lockedUntil`) and `lpprogress` (unique `userId + key`). Names: trimmed, 2–32 Unicode letters/digits/space/`_-.`; passwords 6–64 chars, no rules. Tokens: JWT with `JWT_SECRET`, `{ sub, name, typ: 'learn-path' }`, 90 days; `LearnPathGuard` accepts only that typ and only while the user exists, and `JwtStrategy` (`access`) and `PmAdminGuard` (`pm-admin`) refuse it. Keys: ≤120 chars of `A-Za-z0-9:#._-`. Anti-abuse: `LEARN_PATH_INVITE`, `LEARN_PATH_MAX_USERS`, per-account lockout (5 failures → 15 min), 5000 progress entries per user.
 
 ### Tech tips (`/cron/tips/post`)
 
