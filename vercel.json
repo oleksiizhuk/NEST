@@ -137,6 +137,10 @@
     {
       "path": "/cron/tips/post",
       "schedule": "0 10 * * 1,5"
+    },
+    {
+      "path": "/cron/ccdvf/generate",
+      "schedule": "0 6 * * 1"
     }
   ],
   "headers": [

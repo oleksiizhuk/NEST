@@ -119,6 +119,7 @@ APP_NAME=
 B_API_KEY=              # Binance API key
 B_API_SECRET=           # Binance API secret
 ANTHROPIC_KEY=          # Anthropic API key (Telegram bot + /mcp)
+CCDVF_MODEL=            # Weekly CCDV-F question generator, default claude-sonnet-5-5
 MCP_TOKEN=              # Bearer token an IDE must send to POST /mcp (unset = closed)
 MCP_STATS_TOKEN=        # Owner-only bearer for GET /mcp/stats (openssl rand -hex 32); unset, under 32 chars or equal to MCP_TOKEN = closed
 MCP_AI_MODEL=           # Default model for ask_advice: opus|sonnet|fable or raw id, default opus
@@ -249,6 +250,9 @@ In chats listed in `TELEGRAM_PM_CHAT_IDS`, chats switched on with `/pm_on`, and 
 | GET | `/learn-path/board` | Bearer learn-path token | `{ users: {id,name}[], progress: {key,userId,at}[] }` — everyone's checked entries |
 | PUT | `/learn-path/progress` | Bearer learn-path token | `{ key, done }` → `{ ok: true }`; idempotent, first `at` kept, 5000 entries per user |
 | GET | `/api/docs` | — | Swagger UI |
+| GET | `/ccdvf/questions?domains=agents,security&limit=20` | — | Random published English CCDV-F practice questions |
+| POST | `/ccdvf/grade` | — | Exact-match grading for 1–2 selected option ids |
+| GET | `/cron/ccdvf/generate` | Bearer `CRON_SECRET` | Generate and publish eight original questions, one per CCDV-F v1.1 domain |
 
 ### MCP endpoint (`/mcp`)
 
