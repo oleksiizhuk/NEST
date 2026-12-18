@@ -16,6 +16,7 @@ import { McpHttpModule } from '@infrastructure/http/mcp/mcp.module';
 import { JobWatchHttpModule } from '@infrastructure/http/job-watch/job-watch.module';
 import { TechWatchHttpModule } from '@infrastructure/http/tech-watch/tech-watch.module';
 import { LearnPathHttpModule } from '@infrastructure/http/learn-path/learn-path.module';
+import { CcdvfHttpModule } from '@infrastructure/http/ccdvf/ccdvf.module';
 
 @Module({
   imports: [
@@ -31,6 +32,7 @@ import { LearnPathHttpModule } from '@infrastructure/http/learn-path/learn-path.
     JobWatchHttpModule,
     TechWatchHttpModule,
     LearnPathHttpModule,
+    CcdvfHttpModule,
     ConfigModule.forRoot(),
     MongooseModule.forRootAsync({
       useFactory: () => {
