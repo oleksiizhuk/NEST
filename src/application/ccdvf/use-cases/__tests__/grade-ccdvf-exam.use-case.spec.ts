@@ -19,6 +19,7 @@ describe('GradeCcdvfExamUseCase', () => {
     const repo: ICcdvfQuestionRepository = {
       sample: jest.fn(),
       insertMany: jest.fn(),
+      claimGeneration: jest.fn(),
       findByIds: jest.fn().mockResolvedValue([question]),
     };
     const useCase = new GradeCcdvfExamUseCase(repo);
