@@ -252,7 +252,7 @@ In chats listed in `TELEGRAM_PM_CHAT_IDS`, chats switched on with `/pm_on`, and 
 | GET | `/api/docs` | — | Swagger UI |
 | GET | `/ccdvf/questions?domains=agents,security&limit=20` | — | Random published English CCDV-F practice questions |
 | POST | `/ccdvf/grade` | — | Exact-match grading for 1–2 selected option ids |
-| GET | `/cron/ccdvf/generate` | Bearer `CRON_SECRET` | Generate and publish eight original questions, one per CCDV-F v1.1 domain |
+| GET | `/cron/ccdvf/generate` | Bearer `CRON_SECRET` | Generate and publish eight original questions, one per CCDV-F v1.1 domain (structured outputs). only on demand — the trainer's "Generate 8 questions" button, no Vercel Cron, so no tokens are spent while nobody uses it; at most once an hour (atomic slot in Mongo `ccdvfgenstate`, kept on failure), else 429 with `nextAllowedAt` |
 
 ### MCP endpoint (`/mcp`)
 

@@ -61,7 +61,7 @@ export class AnthropicCcdvfGenerator implements ICcdvfGenerator {
       messages: [
         {
           role: 'user',
-          content: `Generate the weekly set for ${now
+          content: `Generate a new set for ${now
             .toISOString()
             .slice(0, 10)}. Use blueprint version 1.1.`,
         },
@@ -72,10 +72,13 @@ export class AnthropicCcdvfGenerator implements ICcdvfGenerator {
       throw new Error(
         `CCDV-F generator returned no parsable output (stop_reason: ${response.stop_reason})`,
       );
+    // Per-run stamp (to the minute): a manual regeneration on the same day
+    // must not collide with the cron's ids, which insertMany would skip.
+    const stamp = now.toISOString().slice(0, 16).replace(':', '');
     return parsed.questions.map((draft, index) => {
       const optionIds = ['A', 'B', 'C', 'D'];
       return new CcdvfQuestion(
-        `gen-${now.toISOString().slice(0, 10)}-${draft.domain}-${index + 1}`,
+        `gen-${stamp}-${draft.domain}-${index + 1}`,
         draft.domain,
         draft.objective,
         draft.scenario,

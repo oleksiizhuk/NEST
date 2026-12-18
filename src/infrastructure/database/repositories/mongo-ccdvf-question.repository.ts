@@ -51,4 +51,27 @@ export class MongoCcdvfQuestionRepository implements ICcdvfQuestionRepository {
     const result = await this.model.bulkWrite(writes);
     return result.upsertedCount;
   }
+  async claimGeneration(now: Date, minIntervalMs: number) {
+    // One state document; the filter only matches an old enough run, so a
+    // recent one turns the upsert into a duplicate-key error (E11000) and
+    // two parallel clicks cannot both start a paid generation.
+    const state = this.model.db.collection<{ _id: string; lastRunAt: Date }>(
+      'ccdvfgenstate',
+    );
+    try {
+      await state.updateOne(
+        {
+          _id: 'generate',
+          lastRunAt: { $lte: new Date(now.getTime() - minIntervalMs) },
+        },
+        { $set: { lastRunAt: now } },
+        { upsert: true },
+      );
+      return null;
+    } catch (error) {
+      if ((error as { code?: number }).code !== 11000) throw error;
+      const current = await state.findOne({ _id: 'generate' });
+      return current?.lastRunAt ?? now;
+    }
+  }
 }
