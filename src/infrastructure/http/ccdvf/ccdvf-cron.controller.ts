@@ -3,19 +3,17 @@ import {
   Get,
   HttpException,
   HttpStatus,
-  UseGuards,
 } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
-import { CronSecretGuard } from '@infrastructure/http/project-manager/cron-secret.guard';
 import { GenerateCcdvfQuestionsUseCase } from '@application/ccdvf/use-cases/generate-ccdvf-questions.use-case';
 
 @ApiExcludeController()
-@UseGuards(CronSecretGuard)
 @Controller('cron/ccdvf')
 export class CcdvfCronController {
   constructor(private readonly generate: GenerateCcdvfQuestionsUseCase) {}
-  // Called only by the trainer's "Generate" button (the owner's CRON_SECRET,
-  // kept in their localStorage); there is no Vercel Cron for it on purpose.
+  // Public: called by the trainer's "Generate" button, which has no secret to
+  // send. The spend cap is the global once-an-hour slot in the use case;
+  // there is no Vercel Cron for it on purpose.
   @Get('generate') async run() {
     const result = await this.generate.execute();
     if (result.status === 'too-soon')

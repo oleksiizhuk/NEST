@@ -12,7 +12,6 @@ import {
 } from '@infrastructure/database/schemas/ccdvf-question.schema';
 import { MongoCcdvfQuestionRepository } from '@infrastructure/database/repositories/mongo-ccdvf-question.repository';
 import { AnthropicCcdvfGenerator } from '@infrastructure/anthropic/anthropic-ccdvf-generator';
-import { CronSecretGuard } from '@infrastructure/http/project-manager/cron-secret.guard';
 import { CcdvfController } from './ccdvf.controller';
 import { CcdvfCronController } from './ccdvf-cron.controller';
 
@@ -33,7 +32,6 @@ import { CcdvfCronController } from './ccdvf-cron.controller';
     GetCcdvfQuestionsUseCase,
     GradeCcdvfExamUseCase,
     GenerateCcdvfQuestionsUseCase,
-    CronSecretGuard,
   ],
 })
 export class CcdvfHttpModule {}
