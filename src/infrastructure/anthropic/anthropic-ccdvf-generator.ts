@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Anthropic from '@anthropic-ai/sdk';
+import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
 import { ICcdvfGenerator } from '@application/ccdvf/ccdvf-generator.interface';
 import {
@@ -8,7 +9,7 @@ import {
   CcdvfQuestion,
 } from '@domain/ccdvf/ccdvf-question.entity';
 
-const draftSchema = z.object({
+export const draftSchema = z.object({
   questions: z
     .array(
       z.object({
@@ -17,17 +18,30 @@ const draftSchema = z.object({
         scenario: z.string().min(30),
         question: z.string().min(10),
         options: z.array(z.string().min(2)).length(4),
-        correctIndexes: z.array(z.number().int().min(0).max(3)).min(1).max(2),
+        correctIndexes: z
+          .array(z.number().int().min(0).max(3))
+          .min(1)
+          .max(2)
+          .refine((indexes) => new Set(indexes).size === indexes.length, {
+            message: 'Correct indexes must be distinct',
+          }),
         explanation: z.string().min(20),
       }),
     )
-    .length(8),
+    .length(8)
+    // One question per domain: the schema cannot say it, so it is checked here
+    // (the SDK validates the parsed output with this zod object).
+    .refine(
+      (questions) =>
+        new Set(questions.map((question) => question.domain)).size ===
+        CCDVF_DOMAINS.length,
+      { message: 'Expected exactly one question per CCDV-F domain' },
+    ),
 });
 
 const SYSTEM = `You write original practice questions for Claude Certified Developer – Foundations (CCDV-F), blueprint v1.1.
-Return JSON only. Write exactly eight English scenario-based multiple-choice questions, one per domain: agents, applications, claude-code, evals, models, prompt-context, security, tools-mcp.
-Every item has exactly four plausible options and one or two unambiguously correct answers. State no proprietary or recalled live-exam content. Test applied judgement, documented API behavior, failure diagnosis, trade-offs, and secure production practice. Avoid trivia, vague wording, trick wording, and answer-position patterns. The explanation must justify the correct choice and reject the closest distractor.
-Schema: {"questions":[{"domain":"agents","objective":"...","scenario":"...","question":"...","options":["...","...","...","..."],"correctIndexes":[0],"explanation":"..."}]}`;
+Write exactly eight English scenario-based multiple-choice questions, one per domain: agents, applications, claude-code, evals, models, prompt-context, security, tools-mcp.
+Every item has exactly four plausible options and one or two unambiguously correct answers. State no proprietary or recalled live-exam content. Test applied judgement, documented API behavior, failure diagnosis, trade-offs, and secure production practice. Avoid trivia, vague wording, trick wording, and answer-position patterns. The explanation must justify the correct choice and reject the closest distractor.`;
 
 @Injectable()
 export class AnthropicCcdvfGenerator implements ICcdvfGenerator {
@@ -37,10 +51,13 @@ export class AnthropicCcdvfGenerator implements ICcdvfGenerator {
       apiKey: this.config.getOrThrow<string>('ANTHROPIC_KEY'),
       maxRetries: 1,
     });
-    const response = await client.messages.create({
+    // Structured outputs: the API constrains the reply to this JSON schema and
+    // the SDK parses it with draftSchema, so no hand-written JSON.parse.
+    const response = await client.messages.parse({
       model: this.config.get<string>('CCDVF_MODEL') || 'claude-sonnet-5-5',
       max_tokens: 12000,
       system: SYSTEM,
+      output_config: { format: zodOutputFormat(draftSchema) },
       messages: [
         {
           role: 'user',
@@ -50,12 +67,11 @@ export class AnthropicCcdvfGenerator implements ICcdvfGenerator {
         },
       ],
     });
-    const text = response.content
-      .filter((block): block is Anthropic.TextBlock => block.type === 'text')
-      .map((block) => block.text)
-      .join('');
-    const raw = JSON.parse(text.replace(/^```json\s*|\s*```$/g, '')) as unknown;
-    const parsed = draftSchema.parse(raw);
+    const parsed = response.parsed_output;
+    if (!parsed)
+      throw new Error(
+        `CCDV-F generator returned no parsable output (stop_reason: ${response.stop_reason})`,
+      );
     return parsed.questions.map((draft, index) => {
       const optionIds = ['A', 'B', 'C', 'D'];
       return new CcdvfQuestion(
