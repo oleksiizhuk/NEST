@@ -7,7 +7,7 @@ import { GenerateCcdvfQuestionsUseCase } from '@application/ccdvf/use-cases/gene
 export class CcdvfCronController {
   constructor(private readonly generate: GenerateCcdvfQuestionsUseCase) {}
   // Public: called by the trainer's "Generate" button, which has no secret to
-  // send. The spend cap is the global once-an-hour slot in the use case;
+  // send. The spend cap is the global once-a-day slot in the use case;
   // there is no Vercel Cron for it on purpose.
   @Get('generate') async run() {
     const result = await this.generate.execute();
@@ -15,7 +15,7 @@ export class CcdvfCronController {
       throw new HttpException(
         {
           statusCode: HttpStatus.TOO_MANY_REQUESTS,
-          message: 'CCDV-F generation runs at most once an hour',
+          message: 'CCDV-F generation runs at most once a day',
           nextAllowedAt: result.nextAllowedAt.toISOString(),
         },
         HttpStatus.TOO_MANY_REQUESTS,
