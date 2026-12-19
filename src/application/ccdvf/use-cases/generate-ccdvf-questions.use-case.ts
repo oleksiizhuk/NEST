@@ -6,7 +6,7 @@ import {
 } from '@domain/ccdvf/ccdvf-question.repository.interface';
 
 /** Runs only on the trainer's button (no cron); capped against repeated clicks. */
-export const CCDVF_GENERATE_INTERVAL_MS = 60 * 60 * 1000;
+export const CCDVF_GENERATE_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 export type GenerateCcdvfResult =
   | { status: 'generated'; generated: number; inserted: number }
@@ -32,7 +32,7 @@ export class GenerateCcdvfQuestionsUseCase {
         ),
       };
     // The slot stays taken when generation fails: a failed call may still be
-    // billed, so a retry waits for the next hour too.
+    // billed, so a retry waits for the next day too.
     const generated = await this.generator.generate(now);
     return {
       status: 'generated',

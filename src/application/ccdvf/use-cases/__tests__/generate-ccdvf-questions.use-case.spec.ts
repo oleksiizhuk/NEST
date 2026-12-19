@@ -21,7 +21,7 @@ describe('GenerateCcdvfQuestionsUseCase', () => {
     };
   };
 
-  it('generates when the hourly slot is free', async () => {
+  it('generates when the daily slot is free', async () => {
     const { generator, useCase } = setup(null);
     await expect(useCase.execute(now)).resolves.toMatchObject({
       status: 'generated',
@@ -29,11 +29,11 @@ describe('GenerateCcdvfQuestionsUseCase', () => {
     expect(generator.generate).toHaveBeenCalledWith(now);
   });
 
-  it('does not call the model within an hour of the last run', async () => {
+  it('does not call the model within a day of the last run', async () => {
     const { generator, useCase } = setup(new Date('2026-12-18T15:00:00Z'));
     await expect(useCase.execute(now)).resolves.toEqual({
       status: 'too-soon',
-      nextAllowedAt: new Date('2026-12-18T16:00:00Z'),
+      nextAllowedAt: new Date('2026-12-19T15:00:00Z'),
     });
     expect(generator.generate).not.toHaveBeenCalled();
   });

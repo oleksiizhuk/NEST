@@ -119,7 +119,7 @@ APP_NAME=
 B_API_KEY=              # Binance API key
 B_API_SECRET=           # Binance API secret
 ANTHROPIC_KEY=          # Anthropic API key (Telegram bot + /mcp)
-CCDVF_MODEL=            # Weekly CCDV-F question generator, default claude-sonnet-5-5
+CCDVF_MODEL=            # On-demand CCDV-F question generator, default claude-sonnet-5-5
 MCP_TOKEN=              # Bearer token an IDE must send to POST /mcp (unset = closed)
 MCP_STATS_TOKEN=        # Owner-only bearer for GET /mcp/stats (openssl rand -hex 32); unset, under 32 chars or equal to MCP_TOKEN = closed
 MCP_AI_MODEL=           # Default model for ask_advice: opus|sonnet|fable or raw id, default opus
@@ -252,7 +252,7 @@ In chats listed in `TELEGRAM_PM_CHAT_IDS`, chats switched on with `/pm_on`, and 
 | GET | `/api/docs` | — | Swagger UI |
 | GET | `/ccdvf/questions?domains=agents,security&limit=20` | — | Random published English CCDV-F practice questions |
 | POST | `/ccdvf/grade` | — | Exact-match grading for 1–2 selected option ids |
-| GET | `/cron/ccdvf/generate` | — (public; capped by the hourly slot) | Generate and publish eight original questions, one per CCDV-F v1.1 domain (structured outputs). only on demand — the trainer's "Generate 8 questions" button, no Vercel Cron, so no tokens are spent while nobody uses it; at most once an hour (atomic slot in Mongo `ccdvfgenstate`, kept on failure), else 429 with `nextAllowedAt` |
+| GET | `/cron/ccdvf/generate` | — (public; capped by the daily slot) | Generate and publish 70 original questions, split by the CCDV-F v1.1 domain weights, in 12 parallel calls (structured outputs; a failed call only loses its own questions). only on demand — the trainer's "Generate 70 questions" button, no Vercel Cron, so no tokens are spent while nobody uses it; at most once per 24 hours (atomic slot in Mongo `ccdvfgenstate`, kept on failure), else 429 with `nextAllowedAt` |
 
 ### MCP endpoint (`/mcp`)
 
