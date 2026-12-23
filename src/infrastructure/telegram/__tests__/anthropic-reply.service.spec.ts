@@ -15,7 +15,7 @@ jest.mock('@anthropic-ai/sdk', () => ({
 // Imported after the mock so the service picks up the stubbed SDK
 import {
   AnthropicReplyService,
-  chatThinking,
+  chatReasoning,
 } from '@infrastructure/telegram/anthropic-reply.service';
 
 const TASK = {
@@ -97,23 +97,21 @@ describe('AnthropicReplyService', () => {
     expect(mockTaskTracker.createTask).not.toHaveBeenCalled();
   });
 
-  it('runs on Sonnet 5.5 by default with thinking off the way it accepts', async () => {
+  it('runs on Sonnet 5.6 by default at low effort, without a thinking setting', async () => {
     mockCreate.mockResolvedValueOnce(textResponse('ок'));
 
     await service.generateReply('привіт');
 
-    expect(mockCreate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        model: 'claude-sonnet-5-5',
-        // `disabled` is a 400 on Sonnet 5.5
-        thinking: { type: 'between_tools' },
-      }),
-    );
+    const request = mockCreate.mock.calls[0][0];
+    expect(request.model).toBe('claude-sonnet-5-6');
+    expect(request.output_config).toEqual({ effort: 'low' });
+    // `disabled` and `between_tools` are a 400 on Sonnet 5.6
+    expect(request).not.toHaveProperty('thinking');
   });
 
-  it('picks a thinking setting each model accepts for TELEGRAM_AI_MODEL', () => {
-    expect(chatThinking('claude-sonnet-5-5')).toEqual({
-      type: 'between_tools',
+  it('picks a reasoning setting each model accepts for TELEGRAM_AI_MODEL', () => {
+    expect(chatReasoning('claude-sonnet-5-5')).toEqual({
+      thinking: { type: 'between_tools' },
     });
     for (const old of [
       'claude-sonnet-5',
@@ -122,10 +120,18 @@ describe('AnthropicReplyService', () => {
       'claude-opus-4-8',
       'claude-haiku-4-5',
     ])
-      expect(chatThinking(old)).toEqual({ type: 'disabled' });
-    // Newer or unknown models reject disabled: no parameter at all
-    for (const newer of ['claude-opus-5-5', 'claude-fable-5-1', 'claude-x-9'])
-      expect(chatThinking(newer)).toBeUndefined();
+      expect(chatReasoning(old)).toEqual({ thinking: { type: 'disabled' } });
+    // Newer or unknown models may reject disabled: low effort instead
+    for (const newer of [
+      'claude-opus-5-5',
+      'claude-opus-5-6',
+      'claude-sonnet-5-6',
+      'claude-fable-5-2',
+      'claude-x-9',
+    ])
+      expect(chatReasoning(newer)).toEqual({
+        output_config: { effort: 'low' },
+      });
   });
 
   it('forbids parallel tool calls on every request', async () => {

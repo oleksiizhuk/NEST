@@ -112,7 +112,7 @@ describe('AnthropicProjectManagerService tool loop', () => {
     });
     expect(onUsage).toHaveBeenCalledTimes(1);
     expect(onUsage.mock.calls[0][0]).toMatchObject({
-      model: 'claude-opus-5-5',
+      model: 'claude-opus-5-6',
       iterations: 2,
       tools: ['search_code'],
       inputTokens: 110,
@@ -171,7 +171,7 @@ describe('AnthropicProjectManagerService tool loop', () => {
       request(jest.fn()),
     );
     const params = client.calls[0];
-    expect(params.model).toBe('claude-opus-5-5');
+    expect(params.model).toBe('claude-opus-5-6');
     expect(params.thinking).toEqual({ type: 'adaptive' });
     expect(params.output_config.effort).toBe('high');
     expect(params.system.map((b: any) => Boolean(b.cache_control))).toEqual([

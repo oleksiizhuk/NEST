@@ -29,7 +29,7 @@ describe('CronSecretGuard', () => {
 });
 
 describe('AnthropicProjectManagerService request', () => {
-  it('uses Opus 5.5 with adaptive thinking, explicit effort and a cached snapshot block', () => {
+  it('uses Opus 5.6 with adaptive thinking, explicit effort and a cached snapshot block', () => {
     const service = new AnthropicProjectManagerService(
       env({ ANTHROPIC_KEY: 'k' }),
     );
@@ -45,7 +45,7 @@ describe('AnthropicProjectManagerService request', () => {
       12000,
     );
 
-    expect(params.model).toBe('claude-opus-5-5');
+    expect(params.model).toBe('claude-opus-5-6');
     expect(params.thinking).toEqual({ type: 'adaptive' });
     expect(params.output_config).toEqual({ effort: 'high' });
     expect(params).not.toHaveProperty('tool_choice');
