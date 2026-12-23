@@ -12,7 +12,7 @@ import { PROJECT_MANAGER_SYSTEM_PROMPT } from '@infrastructure/anthropic/project
 
 type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 const EFFORTS: Effort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
-const DEFAULT_MODEL = 'claude-opus-5-5';
+const DEFAULT_MODEL = 'claude-opus-5-6';
 const CHAT_MAX_TOKENS = 12_000;
 const DIGEST_MAX_TOKENS = 16_000;
 // Telegram waits on the webhook and Vercel stops at 300 s
@@ -86,7 +86,7 @@ export class AnthropicProjectManagerService
         maxRetries: 0,
       });
     this.model = config.get<string>('PM_AI_MODEL') || DEFAULT_MODEL;
-    // Opus 5.5 defaults to medium when effort is omitted; always send it
+    // Opus 5.6 defaults to medium when effort is omitted; always send it
     this.chatEffort = parseEffort(config.get<string>('PM_AI_EFFORT'), 'high');
     this.digestEffort = parseEffort(
       config.get<string>('PM_DIGEST_EFFORT'),
@@ -132,7 +132,7 @@ export class AnthropicProjectManagerService
       ...(request.tools?.specs.length
         ? { tools: request.tools.specs as Anthropic.Tool[] }
         : {}),
-      // Thinking cannot be disabled on Opus 5.5; effort is the only dial
+      // Thinking cannot be disabled on Opus 5.6; effort is the only dial
       thinking: { type: 'adaptive' },
       output_config: { effort },
       messages,

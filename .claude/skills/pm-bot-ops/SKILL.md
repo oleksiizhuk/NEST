@@ -79,7 +79,7 @@ Everything is env (names in `CLAUDE.md` → Environment Variables):
 - Jira / Confluence: `PM_JIRA_PROJECTS`, `PM_RELEASE_VERSION` (fixVersion = release scope for the computed forecast), `PM_JIRA_SPRINT_FIELD` (default `customfield_10020`), `PM_CONFLUENCE_PAGE_IDS`, `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`.
 - GitHub: `PM_GITHUB_TOKEN`, `PM_GITHUB_ORG`, `PM_GITHUB_REPOS`, `PM_GITHUB_COMPARES` (`repo:base...head`), `PM_CODE_REPOS`.
 - Figma: `PM_FIGMA_TOKEN`, `PM_FIGMA_FILE_KEYS`.
-- Model: `PM_AI_MODEL` (default `claude-opus-5-5`), `PM_AI_EFFORT`, `PM_DIGEST_EFFORT` (default high).
+- Model: `PM_AI_MODEL` (default `claude-opus-5-6`), `PM_AI_EFFORT`, `PM_DIGEST_EFFORT` (default high).
 - Test environments: `DEV_` / `STAGING_` + `API_BASE_URL`, `ALLOWED_HOSTS`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`; `STAGING_FORBIDDEN_HOSTS` applies to both.
 
 Vercel does not apply env changes to running deployments. After any change, redeploy with an empty commit to `master` (ask the user first — it ships production):
@@ -111,7 +111,7 @@ Never echo `$V`, never `vercel env pull` into the repo, never store a secret in 
 
 ## Costs and limits
 
-- Every answer is Opus 5.5 at high effort; the system prompt (brief, snapshot, knowledge) is prompt-cached, so repeated questions within the cache window are cheaper — large knowledge uploads make every call dearer.
+- Every answer is Opus 5.6 at high effort; the system prompt (brief, snapshot, knowledge) is prompt-cached, so repeated questions within the cache window are cheaper — large knowledge uploads make every call dearer.
 - Tool loop: at most 8 iterations and 16 tool calls, plus a deadline inside Vercel's 300 s; then a final answer is forced.
 - The admin API of the test environments allows about 10 requests per minute; `targets` and actions share that budget.
 - A refresh costs GitHub/Figma/Atlassian rate limit only; the digest runs once per weekday.
