@@ -8,7 +8,10 @@ import {
   McpTaskStatus,
   ROUND_MAX_MS,
 } from '@domain/mcp-task/mcp-task.entity';
-import { IMcpTaskRepository } from '@domain/mcp-task/mcp-task.repository.interface';
+import {
+  IMcpTaskRepository,
+  McpRoundRelease,
+} from '@domain/mcp-task/mcp-task.repository.interface';
 
 // Same filters as MongoMcpTaskRepository, in memory, for use-case specs.
 // Keep each method in step with its Mongo filter; mongo-mcp-task.repository
@@ -25,6 +28,7 @@ export class InMemoryTaskRepository implements IMcpTaskRepository {
       history: McpTaskEvent[];
       inFlightSince: Date | null;
       failures: number;
+      overruns: number;
     }>,
   ): McpTask {
     const next = new McpTask(
@@ -40,6 +44,7 @@ export class InMemoryTaskRepository implements IMcpTaskRepository {
       'inFlightSince' in patch ? patch.inFlightSince : t.inFlightSince,
       patch.failures ?? t.failures,
       t.startedVia,
+      patch.overruns ?? t.overruns,
     );
     this.rows.set(t.id, next);
     return next;
@@ -96,12 +101,17 @@ export class InMemoryTaskRepository implements IMcpTaskRepository {
     return this.put(t, { rounds: t.rounds + 1, inFlightSince: now });
   }
 
-  async releaseRound(id: string, claimedAt: Date, counted = true) {
+  async releaseRound(
+    id: string,
+    claimedAt: Date,
+    how: McpRoundRelease = 'failed',
+  ) {
     const t = this.rows.get(id);
     if (t && t.inFlightSince?.getTime() === claimedAt.getTime()) {
       this.put(t, {
         rounds: t.rounds - 1,
-        failures: t.failures + (counted ? 1 : 0),
+        failures: t.failures + (how === 'free' ? 0 : 1),
+        overruns: t.overruns + (how === 'overrun' ? 1 : 0),
         inFlightSince: null,
       });
     }
@@ -177,6 +187,7 @@ export class InMemoryTaskRepository implements IMcpTaskRepository {
       t.inFlightSince,
       t.failures,
       t.startedVia,
+      t.overruns,
     );
   }
 

@@ -57,6 +57,9 @@ export interface McpStats {
     // Replies that asked for more material instead of answering
     needInfoShare: Share;
     failedAttempts: number;
+    // Of those, attempts that spent the whole window or token budget
+    // thinking and wrote no answer
+    overruns: number;
   };
   byClient: ({
     client: string;
@@ -176,6 +179,7 @@ export const computeMcpStats = (input: {
         replies.length,
       ),
       failedAttempts: started.reduce((n, t) => n + t.failures, 0),
+      overruns: started.reduce((n, t) => n + t.overruns, 0),
     },
     byClient: [...clients.entries()]
       .map(([client, list]) => ({

@@ -7,6 +7,12 @@ import {
 
 export const MCP_TASK_REPOSITORY = 'MCP_TASK_REPOSITORY';
 
+// How a claimed round is given back. failed: counts a failed attempt.
+// overrun: a failed attempt where the model ran out of output budget before
+// answering, also counted on its own. free: counts nothing (the API refused
+// before doing any work).
+export type McpRoundRelease = 'failed' | 'overrun' | 'free';
+
 // Every lookup is by task id and owner: a client only ever sees and acts
 // on its own tasks
 export interface IMcpTaskRepository {
@@ -28,9 +34,13 @@ export interface IMcpTaskRepository {
     maxRounds: number,
     now: Date,
   ): Promise<McpTask | null>;
-  // Gives the claimed round back and counts a failed attempt, unless
-  // counted is false (the API refused before doing any work)
-  releaseRound(id: string, claimedAt: Date, counted?: boolean): Promise<void>;
+  // Gives the claimed round back; `how` says what is counted (default
+  // failed)
+  releaseRound(
+    id: string,
+    claimedAt: Date,
+    how?: McpRoundRelease,
+  ): Promise<void>;
   // Records the reply of the claimed round and ends it: need_info →
   // gathering, answer → answered. Only while the task is open and the claim
   // is still this one.

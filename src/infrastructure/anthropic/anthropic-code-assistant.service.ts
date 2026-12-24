@@ -31,10 +31,13 @@ const MODEL_IDS: Record<AssistantModel, string> = {
 // one HTTP request: Vercel cuts the function at 300s. Thinking is on by
 // default on these models and its tokens count against max_tokens, so the
 // budget must leave room for both the reasoning and the visible answer.
-// 16k tokens is about 220s of output at Opus speed, which fits the window
-// with margin; 8k was too small — a heavy review spent it all on thinking
-// and came back empty.
-const MAX_TOKENS = 16384;
+// The window is what really limits a reply: at the one speed measured
+// (Opus, 8k tokens in 110s) REQUEST_TIMEOUT_MS is about 19k tokens, and a
+// reply cut by the clock keeps what was streamed (see send). So this is the
+// cost ceiling of one call for a model fast enough to pass that, not the
+// working limit; at 16k it was the working limit, and hard questions came
+// back empty.
+const MAX_TOKENS = 24576;
 // Give up on Anthropic before Vercel gives up on us, so the IDE gets a
 // readable error instead of a 504 from the edge. This must be the whole
 // wall-clock budget: the SDK retries timeouts and 429/5xx, and each retry
@@ -55,6 +58,13 @@ const RETRY_DELAY_MS = 2_000;
 type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 const EFFORT_LEVELS: Effort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
 const DEFAULT_EFFORT: Effort = 'high';
+// The window cannot grow (it is Vercel's), so a model that thinks longer
+// at the same level gets a lower ceiling instead. Fable at high spent 16k
+// tokens thinking on an ordinary typing question, twice in a row, and an
+// instruction to think less does not hold on it at medium and above.
+const EFFORT_CEILING: Record<string, Effort> = {
+  [MODEL_IDS.fable]: 'medium',
+};
 
 // HYPOTHESIS is looked for among this many last non-blank, non-fence lines
 // (How to verify may end with a command or a note after it)
@@ -104,10 +114,11 @@ export class AnthropicCodeAssistantService implements ICodeAssistantService {
     }
     content.push({ type: 'text', text: prompt });
 
+    const effort = this.effortFor(modelId, task?.overruns ?? 0);
     const startedAt = Date.now();
-    this.logger.log(`ask_advice via ${modelId} (effort ${this.effort})`);
+    this.logger.log(`ask_advice via ${modelId} (effort ${effort})`);
 
-    const response = await this.send(
+    const { message: response, timedOut } = await this.send(
       {
         model: modelId,
         max_tokens: MAX_TOKENS,
@@ -116,14 +127,16 @@ export class AnthropicCodeAssistantService implements ICodeAssistantService {
         // rarely be read back.
         system: SYSTEM_PROMPT,
         thinking: { type: 'adaptive' },
-        output_config: { effort: this.effort },
+        output_config: { effort },
         messages: [{ role: 'user', content }],
       },
       startedAt,
     );
 
     this.logger.log(
-      `ask_advice done: ${modelId} ${response.stop_reason} ` +
+      `ask_advice done: ${modelId} ${
+        timedOut ? 'deadline' : response.stop_reason
+      } ` +
         `in=${response.usage?.input_tokens ?? '?'} out=${
           response.usage?.output_tokens ?? '?'
         } ${((Date.now() - startedAt) / 1000).toFixed(1)}s`,
@@ -144,20 +157,27 @@ export class AnthropicCodeAssistantService implements ICodeAssistantService {
     const reply = AnthropicCodeAssistantService.parseReply(
       this.extractText(response),
     );
-    if (response.stop_reason === 'max_tokens') {
+    // Out of room either way: the token ceiling, or the clock first
+    if (timedOut || response.stop_reason === 'max_tokens') {
+      const limit = timedOut
+        ? `${REQUEST_TIMEOUT_MS / 1000}-second window`
+        : `${MAX_TOKENS}-token budget`;
       if (!reply.text) {
+        // What to do next is the protocol's call (it knows the task): the
+        // footer under this text says whether to repeat or to narrow
         return {
           text:
-            `Claude spent the whole ${MAX_TOKENS}-token budget thinking and ` +
-            'produced no answer. Ask a narrower question (one file, one ' +
-            'problem) or send less context.',
+            `Claude spent the whole ${limit} thinking and produced no ` +
+            `answer (${modelId}, effort ${effort}).`,
           needInfo: false,
           noAnswer: true,
+          overrun: true,
         };
       }
       return {
         ...reply,
-        text: `${reply.text}\n\n[answer truncated at ${MAX_TOKENS} tokens — ask for a narrower piece]`,
+        text: `${reply.text}\n\n[answer cut off at the end of the ${limit}]`,
+        cut: true,
       };
     }
     return reply;
@@ -171,7 +191,7 @@ export class AnthropicCodeAssistantService implements ICodeAssistantService {
       content.push({ type: 'text', text: `<context>\n${context}\n</context>` });
     }
     try {
-      const response = await this.send(
+      const { message: response } = await this.send(
         {
           model: MODEL_IDS[PLAN_MODEL],
           max_tokens: PLAN_MAX_TOKENS,
@@ -299,16 +319,26 @@ export class AnthropicCodeAssistantService implements ICodeAssistantService {
   private async send(
     body: Anthropic.MessageStreamParams,
     startedAt: number,
-  ): Promise<Anthropic.Message> {
+  ): Promise<{ message: Anthropic.Message; timedOut: boolean }> {
     for (let attempt = 0; ; attempt++) {
       const left = startedAt + REQUEST_TIMEOUT_MS - Date.now();
+      // The SDK timeout only covers the wait for the response headers; our
+      // own timer holds the whole stream to the budget
+      const deadline = new AbortController();
+      const stream = this.client.messages.stream(body, {
+        timeout: left,
+        signal: deadline.signal,
+      });
+      const timer = setTimeout(() => deadline.abort(), left);
       try {
-        // The SDK timeout only covers the wait for the response headers; the
-        // signal holds the whole stream to the budget
-        return await this.client.messages
-          .stream(body, { timeout: left, signal: AbortSignal.timeout(left) })
-          .finalMessage();
+        return { message: await stream.finalMessage(), timedOut: false };
       } catch (error) {
+        // Our deadline, not a failure: what was streamed until then is paid
+        // for, so it is kept, the way a reply cut at max_tokens is
+        const partial = deadline.signal.aborted
+          ? stream.currentMessage
+          : undefined;
+        if (partial) return { message: partial, timedOut: true };
         const { status, type } = error as { status?: unknown; type?: unknown };
         const transient =
           (typeof status === 'number' && RETRY_STATUSES.includes(status)) ||
@@ -320,6 +350,8 @@ export class AnthropicCodeAssistantService implements ICodeAssistantService {
         if (!retry) throw error;
         this.logger.warn(`Anthropic answered ${status ?? type}, retrying once`);
         await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
+      } finally {
+        clearTimeout(timer);
       }
     }
   }
@@ -343,6 +375,18 @@ export class AnthropicCodeAssistantService implements ICodeAssistantService {
     return ASSISTANT_MODELS.includes(value as AssistantModel)
       ? MODEL_IDS[value as AssistantModel]
       : value;
+  }
+
+  // The configured effort, held under the model's ceiling, one level lower
+  // for every attempt of the task that already ran out of budget: a retry
+  // must not buy the same empty answer again
+  private effortFor(modelId: string, overruns: number): Effort {
+    const ceiling = EFFORT_CEILING[modelId] ?? this.effort;
+    const level = Math.min(
+      EFFORT_LEVELS.indexOf(this.effort),
+      EFFORT_LEVELS.indexOf(ceiling),
+    );
+    return EFFORT_LEVELS[Math.max(0, level - overruns)];
   }
 
   private static parseEffort(value?: string): Effort {

@@ -96,6 +96,7 @@ describe('AskClaudeUseCase', () => {
         round: 1,
         maxRounds: MAX_TASK_ROUNDS,
         unreported: false,
+        overruns: 0,
       },
     });
     expect(reply).toContain('Use ?. here.');
@@ -260,9 +261,112 @@ describe('AskClaudeUseCase', () => {
     expect(tasks.rows.get(ID)).toMatchObject({
       rounds: 0,
       failures: 1,
+      overruns: 0,
       history: [],
     });
     expect(reply).toContain('not counted as a round; failed attempts 1 of 3');
+    expect(reply).toContain('narrow the question');
+  });
+
+  describe('a budget spent on thinking', () => {
+    const overrun = {
+      text: 'Claude spent the whole 24576-token budget thinking',
+      needInfo: false,
+      noAnswer: true,
+      overrun: true,
+    };
+
+    it('is remembered, and the caller is told to repeat the same call', async () => {
+      assistant.ask.mockResolvedValueOnce(overrun);
+
+      const reply = await useCase.execute({ prompt: 'a', taskId: ID });
+
+      expect(tasks.rows.get(ID)).toMatchObject({
+        rounds: 0,
+        failures: 1,
+        overruns: 1,
+      });
+      expect(reply).toContain('failed attempts 1 of 3');
+      expect(reply).toContain(`call ask_advice again with task_id "${ID}"`);
+      expect(reply).toContain('the same prompt and context');
+      expect(reply).not.toContain('Split it into smaller questions');
+
+      // The retry carries the count, so the service asks for less effort
+      await useCase.execute({ prompt: 'a', taskId: ID });
+      expect(assistant.ask.mock.calls[0][0].task.overruns).toBe(0);
+      expect(assistant.ask.mock.calls[1][0].task.overruns).toBe(1);
+    });
+
+    it('a second time says to split the question, a third hands over', async () => {
+      assistant.ask.mockResolvedValue(overrun);
+      await useCase.execute({ prompt: 'a', taskId: ID });
+
+      const second = await useCase.execute({ prompt: 'a', taskId: ID });
+      const third = await useCase.execute({ prompt: 'a', taskId: ID });
+
+      expect(second).toContain('failed attempts 2 of 3');
+      expect(second).toContain('too big for one reply. Split it into');
+      expect(second).toContain(`task_id "${ID}" for the first part only`);
+      expect(third).toContain('no attempts are left');
+      expect(tasks.rows.get(ID)).toMatchObject({ failures: 3, overruns: 3 });
+    });
+
+    it('is not what a failed call or a used-up spend limit counts as', async () => {
+      assistant.ask.mockRejectedValueOnce(new Error('529 overloaded'));
+      await useCase.execute({ prompt: 'a', taskId: ID }).catch(() => undefined);
+
+      expect(tasks.rows.get(ID)).toMatchObject({ failures: 1, overruns: 0 });
+    });
+  });
+
+  it('after a second failed call, says to split the question', async () => {
+    assistant.ask.mockRejectedValue(new Error('Request was aborted.'));
+    const failed = () =>
+      useCase
+        .execute({ prompt: 'a', taskId: ID })
+        .catch((e: Error) => e.message);
+
+    const first = await failed();
+    const second = await failed();
+
+    expect(first).toContain('in a minute');
+    expect(first).not.toContain('Split it into');
+    expect(second).toContain('failed attempt 2 of 3');
+    expect(second).toContain('Split it into smaller questions');
+  });
+
+  it('under an answer that was cut off, asks for the missing part as a smaller question', async () => {
+    assistant.ask.mockResolvedValue({
+      text: 'Move the hook\n\n[answer cut off at the end of the 250-second window]',
+      needInfo: false,
+      cut: true,
+    });
+
+    const reply = await useCase.execute({ prompt: 'a', taskId: ID });
+
+    // Still a paid round with an answer: it is recorded, not given back
+    expect(tasks.rows.get(ID)).toMatchObject({
+      rounds: 1,
+      failures: 0,
+      status: 'answered',
+    });
+    expect(reply).toContain('this answer was cut off before its end');
+    expect(reply).toContain(
+      `For the missing part call ask_advice with task_id "${ID}"`,
+    );
+    expect(reply).not.toContain('NEXT STEP: apply the change');
+  });
+
+  it('a cut-off answer on the last round says to report partial and hand over', async () => {
+    assistant.ask.mockResolvedValue({ ...answer, cut: true });
+    let reply = '';
+    for (let i = 0; i < MAX_TASK_ROUNDS; i++) {
+      reply = await useCase.execute({ prompt: 'a', taskId: ID });
+    }
+
+    expect(reply).toContain('this was the last round');
+    expect(reply).toContain('status "partial"');
+    expect(reply).not.toContain('For the missing part call ask_advice');
   });
 
   it('answers code pasted into the prompt instead of sending the checklist', async () => {

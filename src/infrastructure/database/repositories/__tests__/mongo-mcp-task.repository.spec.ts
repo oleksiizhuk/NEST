@@ -191,10 +191,21 @@ describe('MongoMcpTaskRepository', () => {
     expect(model.updateOne).toHaveBeenCalledWith(
       { taskId: 't-0000000001', inFlightSince: claimedAt },
       {
-        $inc: { rounds: -1, failures: 1 },
+        $inc: { rounds: -1, failures: 1, overruns: 0 },
         $set: { inFlightSince: null },
       },
     );
+  });
+
+  it('counts an overrun on its own, and nothing for a free release', async () => {
+    const claimedAt = new Date('2026-09-28T12:00:00Z');
+    await repo.releaseRound('t-0000000001', claimedAt, 'overrun');
+    await repo.releaseRound('t-0000000001', claimedAt, 'free');
+
+    expect(model.updateOne.mock.calls.map((c) => c[1].$inc)).toEqual([
+      { rounds: -1, failures: 1, overruns: 1 },
+      { rounds: -1, failures: 0, overruns: 0 },
+    ]);
   });
 
   it('closes an escalated task as solved only from escalated', async () => {

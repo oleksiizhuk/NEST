@@ -15,6 +15,7 @@ type McpTaskRow = Pick<
   | 'inFlightSince'
   | 'failures'
   | 'startedVia'
+  | 'overruns'
 >;
 
 export class McpTaskMapper {
@@ -38,6 +39,8 @@ export class McpTaskMapper {
       doc.inFlightSince ? new Date(doc.inFlightSince) : null,
       doc.failures ?? 0,
       doc.startedVia ?? null,
+      // Rows written before the field existed have none
+      doc.overruns ?? 0,
     );
   }
 }

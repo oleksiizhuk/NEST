@@ -85,10 +85,26 @@ export const needInfoFooter = (
     ...(waiting.length ? ['', waitingText(waiting)] : []),
   ].join('\n');
 
+// An answer cut off by the time window or the token ceiling: what arrived
+// is used, and the rest is asked for as a smaller question
+const cutStep = (task: McpTask) =>
+  task.onLastRound
+    ? 'NEXT STEP: this answer was cut off before its end and this was the ' +
+      `last round. Apply only what is complete, then call ${reportCall(
+        task.id,
+      )} with status "partial" and tell the user a person needs to take ` +
+      'over.'
+    : 'NEXT STEP: this answer was cut off before its end. Apply only what ' +
+      'is complete. For the missing part call ask_advice with task_id ' +
+      `"${task.id}" and a smaller question: only that part, with only the ` +
+      'code it needs. When everything is applied, run the "How to verify" ' +
+      `check and call ${reportCall(task.id)}.`;
+
 export const answerFooter = (
   task: McpTask,
   unreported: boolean,
   waiting: McpTask[] = [],
+  cut = false,
 ): string =>
   [
     '---',
@@ -99,14 +115,16 @@ export const answerFooter = (
             'it in your next report.',
         ]
       : []),
-    'NEXT STEP: apply the change, run the "How to verify" check, then call ' +
-      `${reportCall(task.id)}. Report even if it did not work. If this was ` +
-      'only a question with nothing to apply, report "solved" with details ' +
-      '"answered".' +
-      (task.onLastRound
-        ? ' This was the last round: if it does not work, report ' +
-          '"not_solved" and tell the user a person needs to take over.'
-        : ''),
+    cut
+      ? cutStep(task)
+      : 'NEXT STEP: apply the change, run the "How to verify" check, then ' +
+        `call ${reportCall(task.id)}. Report even if it did not work. If ` +
+        'this was only a question with nothing to apply, report "solved" ' +
+        'with details "answered".' +
+        (task.onLastRound
+          ? ' This was the last round: if it does not work, report ' +
+            '"not_solved" and tell the user a person needs to take over.'
+          : ''),
     ...(waiting.length ? ['', waitingText(waiting)] : []),
   ].join('\n');
 
@@ -128,15 +146,46 @@ export const currentStateText = (task: McpTask, now: Date): string => {
   return reportedText(task);
 };
 
+const failedAttempt = (task: McpTask) =>
+  `task_id: ${task.id} (not counted as a round; failed attempts ` +
+  `${task.failures + 1} of ${MAX_FAILED_ATTEMPTS})`;
+
+const narrowStep = (task: McpTask) =>
+  'NEXT STEP: narrow the question (one file, one problem) or send less ' +
+  `context, then call ask_advice again with task_id "${task.id}".`;
+
+// The caller does not know the bridge has a time window, so a reply that
+// ran out of it says how to get under it: smaller questions, one at a time
+const splitStep = (task: McpTask) =>
+  'NEXT STEP: the question is too big for one reply. Split it into ' +
+  'smaller questions, one file or one problem each. Call ask_advice with ' +
+  `task_id "${task.id}" for the first part only, with only the code that ` +
+  'part needs; ask the next part after its answer.';
+
 export const noAnswerFooter = (task: McpTask): string =>
   [
     '---',
-    `task_id: ${task.id} (not counted as a round; failed attempts ` +
-      `${task.failures + 1} of ${MAX_FAILED_ATTEMPTS})`,
+    failedAttempt(task),
+    lastAttempt(task) ? handOver(task) : narrowStep(task),
+  ].join('\n');
+
+// The model spent its whole output budget thinking. The task remembers it
+// and its next attempt asks for less effort, so the first time the same
+// call is worth repeating as it is; a second time the question is too big
+// and has to be split.
+export const overrunFooter = (task: McpTask): string =>
+  [
+    '---',
+    failedAttempt(task),
     lastAttempt(task)
       ? handOver(task)
-      : 'NEXT STEP: narrow the question (one file, one problem) or send ' +
-        `less context, then call ask_advice again with task_id "${task.id}".`,
+      : task.overruns
+      ? splitStep(task)
+      : `NEXT STEP: call ask_advice again with task_id "${task.id}" and ` +
+        'the same prompt and context (nothing from this attempt is kept). ' +
+        'The next attempt on this task thinks less, which leaves room for ' +
+        'the answer. Split the question only if that one comes back empty ' +
+        'too.',
   ].join('\n');
 
 export const failedCallText = (task: McpTask): string =>
@@ -145,6 +194,9 @@ export const failedCallText = (task: McpTask): string =>
   ', not as a round. ' +
   (lastAttempt(task)
     ? handOver(task)
+    : task.failures
+    ? // The same call failed twice: a smaller one is the way through
+      splitStep(task)
     : `NEXT STEP: call ask_advice again with task_id "${task.id}" in a ` +
       'minute, or with a smaller context.');
 

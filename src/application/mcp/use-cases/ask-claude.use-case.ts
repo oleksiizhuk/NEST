@@ -29,6 +29,7 @@ import {
   needsReminder,
   failedCallText,
   noAnswerFooter,
+  overrunFooter,
   usageLimitText,
   reportFirstText,
   unknownText,
@@ -123,6 +124,7 @@ export class AskClaudeUseCase {
           round: task.rounds,
           maxRounds: MAX_TASK_ROUNDS,
           unreported,
+          overruns: task.overruns,
         },
       });
     } catch (error) {
@@ -131,7 +133,7 @@ export class AskClaudeUseCase {
       // limit is no attempt at all: retrying cannot help before its date.
       const limit = usageLimitOf(error);
       await this.bestEffort('releaseRound', () =>
-        this.tasks.releaseRound(task.id, claimedAt, !limit),
+        this.tasks.releaseRound(task.id, claimedAt, limit ? 'free' : 'failed'),
       );
       throw Object.assign(
         new McpToolError(
@@ -142,10 +144,19 @@ export class AskClaudeUseCase {
     }
 
     if (result.noAnswer) {
+      // An overrun is remembered on the task, so its next attempt asks for
+      // less effort instead of repeating the same paid failure
       await this.bestEffort('releaseRound', () =>
-        this.tasks.releaseRound(task.id, claimedAt),
+        this.tasks.releaseRound(
+          task.id,
+          claimedAt,
+          result.overrun ? 'overrun' : 'failed',
+        ),
       );
-      return `${result.text}\n\n${noAnswerFooter(task)}`;
+      const footer = result.overrun
+        ? overrunFooter(task)
+        : noAnswerFooter(task);
+      return `${result.text}\n\n${footer}`;
     }
 
     // The answer is paid for: a failed bookkeeping write must not lose it
@@ -169,7 +180,7 @@ export class AskClaudeUseCase {
     const waiting = implicit ? await this.othersWaiting(owner, task.id) : [];
     const footer = result.needInfo
       ? needInfoFooter(task, waiting)
-      : answerFooter(task, unreported, waiting);
+      : answerFooter(task, unreported, waiting, result.cut);
     return `${result.text}\n\n${footer}`;
   }
 
