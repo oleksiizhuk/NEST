@@ -30,6 +30,7 @@ const task = (
     idleHours?: number;
     rounds?: number;
     failures?: number;
+    overruns?: number;
     startedVia?: McpStartedVia | null;
     goal?: string;
   } = {},
@@ -47,6 +48,7 @@ const task = (
     null,
     opts.failures ?? 0,
     opts.startedVia === undefined ? 'start_task' : opts.startedVia,
+    opts.overruns ?? 0,
   );
 
 describe('computeMcpStats', () => {
@@ -59,6 +61,7 @@ describe('computeMcpStats', () => {
     task('t3', 'kiro', 'escalated', [answer, report, answer, report], {
       rounds: 2,
       failures: 1,
+      overruns: 1,
     }),
     task('t4', 'smoke', 'abandoned', [needInfo], { startedVia: null }),
     task('t5', 'kiro', 'gathering', [], {
@@ -110,6 +113,7 @@ describe('computeMcpStats', () => {
       perTask: 1.2,
       needInfoShare: 0.33,
       failedAttempts: 1,
+      overruns: 1,
     });
   });
 

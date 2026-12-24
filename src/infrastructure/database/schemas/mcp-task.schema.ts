@@ -60,6 +60,10 @@ export class McpTaskDocument extends Document {
   @Prop({ default: 0 })
   failures: number;
 
+  // Failed attempts that spent the whole output budget thinking
+  @Prop({ default: 0 })
+  overruns: number;
+
   createdAt: Date;
   updatedAt: Date;
 }

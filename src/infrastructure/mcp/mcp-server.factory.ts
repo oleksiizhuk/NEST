@@ -70,6 +70,10 @@ const INSTRUCTIONS =
   'call ask_advice again with the same task_id, the code involved again ' +
   'and the new output.\n' +
   `A task has ${MAX_TASK_ROUNDS} rounds; after that, hand it to the user. ` +
+  'One reply has about four minutes. A question about several files or ' +
+  'several problems may not fit: when a reply says it ran out of time or ' +
+  'budget, or was cut off, split the question into smaller ones (one file ' +
+  'or one problem each) and ask them one at a time with the same task_id. ' +
   'Every reply ends with a NEXT STEP line: do exactly that. ' +
   'list_open_tasks shows what is waiting for your report.';
 

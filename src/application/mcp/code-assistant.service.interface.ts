@@ -22,6 +22,9 @@ export interface IAskTask {
   maxRounds: number;
   // The caller did not report on the previous answer
   unreported: boolean;
+  // Earlier attempts on this task that ran out of output budget before
+  // any answer: the service asks for less effort after each
+  overruns?: number;
 }
 
 export interface IAskRequest {
@@ -45,6 +48,11 @@ export interface IAskResult {
   // No usable answer (refusal, budget spent on thinking): the round is
   // given back
   noAnswer?: boolean;
+  // The no-answer was the whole output budget spent on thinking
+  overrun?: boolean;
+  // The answer stops before its end: the time window or the token ceiling
+  // cut it off
+  cut?: boolean;
 }
 
 export interface IPlanRequest {

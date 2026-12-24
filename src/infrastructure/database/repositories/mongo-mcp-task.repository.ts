@@ -11,7 +11,10 @@ import {
   OPEN_TASK_STATUSES,
   ROUND_MAX_MS,
 } from '@domain/mcp-task/mcp-task.entity';
-import { IMcpTaskRepository } from '@domain/mcp-task/mcp-task.repository.interface';
+import {
+  IMcpTaskRepository,
+  McpRoundRelease,
+} from '@domain/mcp-task/mcp-task.repository.interface';
 import { McpTaskDocument } from '@infrastructure/database/schemas/mcp-task.schema';
 import { McpTaskMapper } from '@infrastructure/database/mappers/mcp-task.mapper';
 
@@ -102,12 +105,16 @@ export class MongoMcpTaskRepository implements IMcpTaskRepository {
   async releaseRound(
     id: string,
     claimedAt: Date,
-    counted = true,
+    how: McpRoundRelease = 'failed',
   ): Promise<void> {
     await this.tasks.updateOne(
       { taskId: id, inFlightSince: claimedAt },
       {
-        $inc: { rounds: -1, failures: counted ? 1 : 0 },
+        $inc: {
+          rounds: -1,
+          failures: how === 'free' ? 0 : 1,
+          overruns: how === 'overrun' ? 1 : 0,
+        },
         $set: { inFlightSince: null },
       },
     );

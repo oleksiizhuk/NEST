@@ -138,7 +138,10 @@ describe('AnthropicCodeAssistantService', () => {
       prompt: 'x',
     });
 
-    expect(answer.text).toMatch(/^partial\n\n\[answer truncated at 16384/);
+    expect(answer.text).toBe(
+      'partial\n\n[answer cut off at the end of the 24576-token budget]',
+    );
+    expect(answer.cut).toBe(true);
   });
 
   it('explains when the whole budget went to thinking and no text came back', async () => {
@@ -151,10 +154,56 @@ describe('AnthropicCodeAssistantService', () => {
       prompt: 'x',
     });
 
-    expect(answer.text).toMatch(/spent the whole 16384-token budget thinking/);
+    expect(answer.text).toMatch(/spent the whole 24576-token budget thinking/);
+    expect(answer.text).toContain('claude-opus-5-6, effort high');
+    expect(answer).toMatchObject({ noAnswer: true, overrun: true });
   });
 
-  it('asks for adaptive thinking with a 16k budget, no retries and a timeout under the Vercel cap', async () => {
+  it('holds Fable at medium, whatever MCP_AI_EFFORT asks for', async () => {
+    mockFinalMessage.mockResolvedValue(textMessage('ok'));
+    const efforts = async (configured?: string) => {
+      mockStream.mockClear();
+      const service = new AnthropicCodeAssistantService(
+        configWith(configured ? { MCP_AI_EFFORT: configured } : {}),
+      );
+      await service.ask({ prompt: 'a', model: 'fable' });
+      await service.ask({ prompt: 'b', model: 'opus' });
+      return mockStream.mock.calls.map(
+        (c) => (c[0] as any).output_config.effort,
+      );
+    };
+
+    expect(await efforts()).toEqual(['medium', 'high']);
+    expect(await efforts('max')).toEqual(['medium', 'max']);
+    // A lower setting is not raised to the ceiling
+    expect(await efforts('low')).toEqual(['low', 'low']);
+  });
+
+  it('asks for one level less after each overrun of the task, down to low', async () => {
+    mockFinalMessage.mockResolvedValue(textMessage('ok'));
+    const service = new AnthropicCodeAssistantService(configWith({}));
+    const task = (overruns: number) => ({
+      goal: 'g',
+      checklist: [],
+      history: [],
+      round: 1,
+      maxRounds: 5,
+      unreported: false,
+      overruns,
+    });
+
+    await service.ask({ prompt: 'a', task: task(0) });
+    await service.ask({ prompt: 'a', task: task(1) });
+    await service.ask({ prompt: 'a', task: task(2) });
+    await service.ask({ prompt: 'a', task: task(9) });
+    await service.ask({ prompt: 'a', model: 'fable', task: task(1) });
+
+    expect(
+      mockStream.mock.calls.map((c) => (c[0] as any).output_config.effort),
+    ).toEqual(['high', 'medium', 'low', 'low', 'low']);
+  });
+
+  it('asks for adaptive thinking with a 24k ceiling, no retries and a timeout under the Vercel cap', async () => {
     mockFinalMessage.mockResolvedValue(textMessage('ok'));
 
     await new AnthropicCodeAssistantService(configWith({})).ask({
@@ -162,7 +211,7 @@ describe('AnthropicCodeAssistantService', () => {
     });
 
     const request = mockStream.mock.calls[0][0] as any;
-    expect(request.max_tokens).toBe(16384);
+    expect(request.max_tokens).toBe(24576);
     expect(request.thinking).toEqual({ type: 'adaptive' });
     const Sdk = jest.requireMock('@anthropic-ai/sdk').default as jest.Mock;
     expect(Sdk.mock.calls[0][0]).toMatchObject({
@@ -335,8 +384,15 @@ describe('AnthropicCodeAssistantService', () => {
       mockFinalMessage.mockResolvedValueOnce(textMessage('', 'max_tokens'));
       const service = new AnthropicCodeAssistantService(configWith({}));
 
-      expect((await service.ask({ prompt: 'x' })).noAnswer).toBe(true);
-      expect((await service.ask({ prompt: 'x' })).noAnswer).toBe(true);
+      // Only the spent budget is an overrun: less effort does not help a
+      // refusal
+      const refused = await service.ask({ prompt: 'x' });
+      expect(refused.noAnswer).toBe(true);
+      expect(refused.overrun).toBeUndefined();
+      expect(await service.ask({ prompt: 'x' })).toMatchObject({
+        noAnswer: true,
+        overrun: true,
+      });
     });
 
     it('tells the model about the last round and an unreported answer', async () => {
@@ -408,6 +464,89 @@ describe('AnthropicCodeAssistantService', () => {
         'b',
         'c',
       ]);
+    });
+  });
+
+  // The clock, not max_tokens, is what usually ends a long reply
+  describe('deadline', () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    // A stream that never finishes: it ends only when the service aborts it
+    const hangingStream = (currentMessage?: unknown) =>
+      mockStream.mockImplementationOnce(
+        (_body: unknown, options: { signal: AbortSignal }) => ({
+          finalMessage: () =>
+            new Promise((_, reject) =>
+              options.signal.addEventListener('abort', () =>
+                reject(new Error('Request was aborted.')),
+              ),
+            ),
+          currentMessage,
+        }),
+      );
+    const atDeadline = async (service: AnthropicCodeAssistantService) => {
+      const pending = service.ask({ prompt: 'x' }).then(
+        (value) => ({ value }),
+        (error: Error) => ({ error }),
+      );
+      await jest.advanceTimersByTimeAsync(250000);
+      return pending;
+    };
+
+    it('keeps the part of the answer that was streamed', async () => {
+      hangingStream({
+        stop_reason: null,
+        content: [
+          { type: 'thinking', thinking: '' },
+          { type: 'text', text: 'Move the hook above the early ret' },
+        ],
+      });
+
+      const result = await atDeadline(
+        new AnthropicCodeAssistantService(configWith({})),
+      );
+
+      expect(result).toEqual({
+        value: {
+          text:
+            'Move the hook above the early ret\n\n[answer cut off at the ' +
+            'end of the 250-second window]',
+          needInfo: false,
+          cut: true,
+        },
+      });
+    });
+
+    it('counts a reply still thinking at the deadline as an overrun', async () => {
+      hangingStream({
+        stop_reason: null,
+        content: [{ type: 'thinking', thinking: '' }],
+      });
+
+      const result = await atDeadline(
+        new AnthropicCodeAssistantService(configWith({})),
+      );
+
+      expect(result).toMatchObject({
+        value: { noAnswer: true, overrun: true },
+      });
+      expect((result as any).value.text).toContain(
+        'spent the whole 250-second window thinking',
+      );
+    });
+
+    it('still fails when nothing had arrived by the deadline', async () => {
+      hangingStream(undefined);
+
+      const result = await atDeadline(
+        new AnthropicCodeAssistantService(configWith({})),
+      );
+
+      expect(result).toMatchObject({
+        error: { message: 'Request was aborted.' },
+      });
+      expect(mockStream).toHaveBeenCalledTimes(1);
     });
   });
 

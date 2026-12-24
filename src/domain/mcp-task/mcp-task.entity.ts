@@ -106,6 +106,9 @@ export class McpTask {
     // Rounds given back because the model gave no answer
     public readonly failures = 0,
     public readonly startedVia: McpStartedVia | null = null,
+    // Failed attempts where the model spent its whole output budget thinking
+    // and wrote no answer: each one lowers the effort of the next attempt
+    public readonly overruns = 0,
   ) {}
 
   get isOpen(): boolean {
